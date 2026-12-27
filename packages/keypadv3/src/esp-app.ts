@@ -250,15 +250,16 @@ this.renderRoot.querySelector('#el1').click();
 
 
 renderWifi() {
-     return html`<div class="tab-header">Wifi Update</div>
-<div class="tab-container">
-      <form method="GET" action="/wifisave">
-        <input id="ssid" name="ssid" length="32" placeholder="SSID" /><br/>
-        <input id="psk" name="psk" length="64" type="password" placeholder="Password" /><br/>
-        <br/>
-        <button type="submit">Save</button>
-      </form>
-    </div>`;
+ if (!this.config.keypad ) return nothing;
+//     return html`<div class="tab-header">Wifi Update</div>
+//<div class="tab-container">
+//      <form method="GET" action="/wifisave">
+//        <input id="ssid" name="ssid" length="32" placeholder="SSID" /><br/>
+//        <input id="psk" name="psk" length="64" type="password" placeholder="Password" /><br/>
+//        <br/>
+//        <button type="submit">Save</button>
+//      </form>
+//    </div>`
 
 }
 //this.renderRoot.querySelector('#showlogin').innerText
@@ -418,12 +419,12 @@ ${this.renderConfig()}
         >
           <esp-entity-table .scheme="${this.scheme}"></esp-entity-table>
           ${this.renderOta()}
-          ${this.renderWifi()};
+          ${this.renderWifi()}
         </section>
 
         ${this.renderLog()}
       </main>
-    `;
+    `
   }
 
   render() {
@@ -614,7 +615,7 @@ toggleLoginForm() {
        
         .keypad_row{
           display: flex;
-          flex-wrap:wrap;re
+          flex-wrap:wrap;
           justify-content: center;
         } 
 
