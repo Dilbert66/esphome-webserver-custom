@@ -23,8 +23,9 @@ let config: Config = {};
 
 export function initcrypt(conf:Config){
     config=conf;
-    config.aeskey=Base64.parse(localStorage.getItem("aeskey"));
-    config.hmackey=Base64.parse(localStorage.getItem("hmackey"));
+    // There are no keys until the first login
+    config.aeskey=Base64.parse(localStorage.getItem("aeskey") ?? "");
+    config.hmackey=Base64.parse(localStorage.getItem("hmackey") ?? "");
 }
 
 export function decrypt(obj) {

@@ -1,7 +1,8 @@
 import { html, css, LitElement } from "lit";
 import { customElement, property,state } from "lit/decorators.js";
 import { getBasePath } from "./esp-entity-table";
-import {isJson,encrypt,decrypt} from "./esp-crypt";
+import {isJson,decrypt} from "./esp-crypt";
+import { sendKeys } from "./panel-keys";
 import cssKeypad from "./css/vista_keypad";
 import icons from "./css/dsc-icons";
 
@@ -180,33 +181,8 @@ getConfig() {
 }
 
 sendKey(key) {
-     let data=JSON.stringify({
-         'keys': key,
-         'partition':this.current_partition,
-         'method': "POST",
-         'action': "set",
-         'oid': "alarm_panel",
-         'domain': "alarm_panel"         
-     });
-
-    fetch(`${basePath}/api`, {
-      method: "POST",
-      body: encrypt(data)
-    }).then((r) => {
-       if (!r.ok) {
-            console.log(r);
-            alert("Error: "+r.statusText+"\nPress F5 to reload the page");
-                //ev.target.renderRoot.querySelector('#el3').innerText = 'OTA upload error: '+res.statusText;
-            }  else {
-               // ev.target.renderRoot.querySelector('#el3').innerText = 'Uploaded ' + r.result.byteLength + ' bytes';
-            }
-    }).catch((error)=> {
-            console.log(error);
-            alert(error+"\nPress F5 to reload the page");
-    }   
-    
-)}
-
+    sendKeys(key, this.current_partition);
+}
 
 setPartition(e) {
     var p=e.currentTarget.getAttribute('state');

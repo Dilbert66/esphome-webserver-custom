@@ -1,8 +1,9 @@
 import { html, css, LitElement } from "lit";
 import { customElement, state, property } from "lit/decorators.js";
-import { getBasePath } from "./esp-entity-table";
 import cssKeypad from "./css/esp_keypad";
-import { isJson, encrypt, decrypt } from "./esp-crypt";
+import { isJson, decrypt } from "./esp-crypt";
+import { receiveConfig } from "./keypad-config";
+import { sendKeys } from "./panel-keys";
 
 /*!
  * long-press.js
@@ -84,7 +85,6 @@ import { isJson, encrypt, decrypt } from "./esp-crypt";
 //
 //}(this, document));
 
-let basePath = getBasePath();
 @customElement("esp-keypad")
 export class keyPad extends LitElement {
 
@@ -250,7 +250,7 @@ export class keyPad extends LitElement {
                       </button>
                      ${this._view_bottom ? html`                       
                      <button
-                        class='mdc-button mdc-button--outlined${this._button_disabled_E}'
+                        class='mdc-button mdc-button--outlined${this._button_disabled_H}'
                          state="H"
                        @click="${this.setState}"
                         title='${this._button_H}'>${this._button_H}
@@ -575,20 +575,11 @@ export class keyPad extends LitElement {
 
         window.source?.addEventListener("key_config", (e: Event) => {
 
-            let conf=localStorage.getItem("keypad_config");
-            if (conf === null) {
-                const messageEvent = e as MessageEvent;
-                this._config = messageEvent.data;
-                if (isJson(this._config))
-                    this._config = JSON.parse(this._config);
-                if ("iv" in this._config) this._config = decrypt(this._config);
-                this.setConfig(this._config);
-                localStorage.setItem("keypad_config",JSON.stringify(this._config));
-            } else {
-                this._config=JSON.parse(conf);
-                this.setConfig(this._config);
+            const config = receiveConfig(e as MessageEvent);
+            if (config) {
+                this._config = config;
+                this.setConfig(config);
             }
-
         });
 
 
@@ -668,32 +659,7 @@ export class keyPad extends LitElement {
 //    }
 
     sendKey(key) {
-        let data = JSON.stringify({
-            'keys': key,
-            'partition': this.current_partition,
-            'method': "POST",
-            'action': "set",
-            'oid': "alarm_panel",
-            'domain': "alarm_panel"
-        });
-
-        fetch(`${basePath}/api`, {
-            method: "POST",
-            body: encrypt(data)
-        }).then((r) => {
-            if (!r.ok) {
-                console.log(r);
-                alert("Error: " + r.statusText + "\nPress F5 to reload the page");
-                //ev.target.renderRoot.querySelector('#el3').innerText = 'OTA upload error: '+res.statusText;
-            } else {
-                // ev.target.renderRoot.querySelector('#el3').innerText = 'Uploaded ' + r.result.byteLength + ' bytes';
-            }
-        }).catch((error) => {
-            console.log(error);
-            alert(error + "\nPress F5 to reload the page");
-        }
-
-        )
+        sendKeys(key, this.current_partition);
     }
 
     /*

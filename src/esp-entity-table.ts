@@ -66,7 +66,7 @@ export function getBasePath() {
 }
 
 interface RestAction {
-  restAction(entity?: entityConfig, action?: string, option?: string,value?: string): void;
+  restAction(entity: entityConfig, action: string, params?: Record<string, string | number>): void;
 }
 
 @customElement("esp-entity-table")
@@ -277,12 +277,12 @@ export class EntityTable extends LitElement implements RestAction {
 //    });
 //  }
 
-  restAction(entity: entityConfig, action : string, option: string, value: string) {
+  restAction(entity: entityConfig, action: string, params: Record<string, string | number> = {}) {
      let cmd = JSON.stringify({
+                ...params,
                 'domain': entity.domain,
                 'oid': entity.id,
                 'action': action,
-                 [option]: value,
                 'method': "POST"
             });
      fetch(`${this._basePath}/api`, {
@@ -437,7 +437,7 @@ class ActionRenderer {
     let a = action || label.toLowerCase();
     return html`<button
       class="abutton"
-      @click=${() => this.actioner?.restAction(entity, a,'','')}
+      @click=${() => this.actioner?.restAction(entity, a)}
     >
       ${label}
     </button>`;
@@ -458,10 +458,7 @@ class ActionRenderer {
         .value="${value}"
         @change="${(e: Event) => {
           const val = (<HTMLTextAreaElement>e.target)?.value;
-          this.actioner?.restAction(
-            entity,
-            `${action}?${opt}=${val.replace('T', ' ')}`
-          );
+          this.actioner?.restAction(entity, action, { [opt]: val.replace('T', ' ') });
         }}"
       />
     `;
@@ -473,7 +470,7 @@ class ActionRenderer {
       .state=${entity.state}
       @state="${(e: CustomEvent) => {
         let act = "turn_" + e.detail.state;
-        this.actioner?.restAction(entity, act.toLowerCase(),'','');
+        this.actioner?.restAction(entity, act.toLowerCase());
       }}"
     ></esp-switch>`;
   }
@@ -488,11 +485,7 @@ class ActionRenderer {
     return html`<select
       @change="${(e: Event) => {
         const val = (<HTMLTextAreaElement>e.target)?.value;
-        this.actioner?.restAction(
-//          entity,
-//          `${action}?${opt}=${encodeURIComponent(val)}`
-entity, `${action}`,`${opt}`,`${val}`
-        );
+        this.actioner?.restAction(entity, action, { [opt]: val });
       }}"
     >
       ${options.map(
@@ -528,8 +521,7 @@ entity, `${action}`,`${opt}`,`${val}`
           .value="${value}"
           @change="${(e: Event) => {
             const val = (<HTMLTextAreaElement>e.target)?.value;
-           // this.actioner?.restAction(entity, `${action}?${opt}=${val}`);
-          this.actioner?.restAction(entity, `${action}`,`${opt}`,`${val}`);
+            this.actioner?.restAction(entity, action, { [opt]: val });
           }}"
         />
         <label>${max || 100}</label>
@@ -543,9 +535,7 @@ entity, `${action}`,`${opt}`,`${val}`
         max="${max}"
         .value="${value}"
         @state="${(e: CustomEvent) => {
-            const val = (<HTMLTextAreaElement>e.target)?.value;
-           // this.actioner?.restAction(entity, `${action}?${opt}=${e.detail.state}`);
-          this.actioner?.restAction(entity, `${action}`,`${opt}`,`${e.detail.state}`);
+            this.actioner?.restAction(entity, action, { [opt]: `${e.detail.state}` });
           }}"
       ></esp-range-slider>`;
     }
@@ -572,11 +562,7 @@ entity, `${action}`,`${opt}`,`${val}`
         .value="${value!}"
         @change="${(e: Event) => {
           const val = (<HTMLTextAreaElement>e.target)?.value;
-//          this.actioner?.restAction(
-//            entity,
-//            `${action}?${opt}=${encodeURIComponent(val)}`
-//          );
-          this.actioner?.restAction(entity, `${action}`,`${opt}`,`${encodeURIComponent(val)}`);
+          this.actioner?.restAction(entity, action, { [opt]: val });
         }}"
       />
     `;
@@ -586,11 +572,11 @@ entity, `${action}`,`${opt}`,`${val}`
     function u16tohex(d: number) {
       return Number(d).toString(16).padStart(2, "0");
     }
-    function rgb_to_str(rgbhex: string) {
+    function hex_to_rgb(rgbhex: string) {
       const rgb = rgbhex
         .match(/[0-9a-f]{2}/gi)
         ?.map((x) => parseInt(x, 16)) || [0, 0, 0];
-      return `r=${rgb[0]}&g=${rgb[1]}&b=${rgb[2]}`;
+      return { r: rgb[0], g: rgb[1], b: rgb[2] };
     }
 
     return html`<div class="colorpicker">
@@ -601,8 +587,7 @@ entity, `${action}`,`${opt}`,`${val}`
         value="#${u16tohex(value?.r)}${u16tohex(value?.g)}${u16tohex(value?.b)}"
         @change="${(e: Event) => {
           const val = (<HTMLTextAreaElement>e.target)?.value;
-         // this.actioner?.restAction(entity, `${action}?${rgb_to_str(val)}`);
-             this.actioner?.restAction(entity, `${action}`,``,`${rgb_to_str(val)}`);
+          this.actioner?.restAction(entity, action, hex_to_rgb(val));
         }}"
       />
     </div>`;

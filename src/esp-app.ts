@@ -16,6 +16,7 @@ import * as yaml from "js-yaml"
 
 
 import {encrypt,decrypt,isJson,initcrypt,cryptconf,login,logout} from "./esp-crypt";
+import { currentConfig, saveConfig, resetConfig } from "./keypad-config";
 
 window.source = new EventSource(getBasePath() + "/events");
 
@@ -451,7 +452,7 @@ toggleLoginForm() {
     toggleEditForm() {
             if (this.renderRoot.querySelector('#editform').classList=="hide") {
         const err = this.shadowRoot.getElementById("yaml_error");
-    try {         this.renderRoot.querySelector('#config_field').value=yaml.dump(JSON.parse(localStorage.getItem("keypad_config")));
+    try {         this.renderRoot.querySelector('#config_field').value=yaml.dump(currentConfig());
         } catch (e) {
             err.innerText=e;
             console.log(e);
@@ -472,7 +473,7 @@ toggleLoginForm() {
 
     resetConfig() {
      if (confirm("Are you sure you want reset the config to default?" ) == true) {
-         localStorage.removeItem("keypad_config");
+         resetConfig();
         location.reload();
 
      }
@@ -510,9 +511,7 @@ toggleLoginForm() {
         const err = this.shadowRoot.getElementById("yaml_error");
 
         try {
-            let c = JSON.stringify(yaml.load(content));
-            localStorage.setItem("keypad_config",c);
-           // this.sendConfig(c);
+            saveConfig(yaml.load(content));
             location.reload();
         } catch (e) {
             err.innerText=e;

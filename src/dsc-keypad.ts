@@ -3,7 +3,9 @@ import { customElement, property,state } from "lit/decorators.js";
 import { getBasePath } from "./esp-entity-table";
 import cssKeypad from "./css/dsc_keypad";
 import icons from "./css/dsc-icons";
-import {isJson,encrypt,decrypt} from "./esp-crypt";
+import {isJson,decrypt} from "./esp-crypt";
+import { receiveConfig } from "./keypad-config";
+import { sendKeys } from "./panel-keys";
 
 let basePath=getBasePath();
 
@@ -189,7 +191,7 @@ export class keyPad extends LitElement  {
       this._sensor_armed=keypad_config["sensor_armed"]!=null?keypad_config["sensor_armed"]:"arm_?"; 
       this._sensor_trouble=keypad_config["sensor_trouble"]!=null?keypad_config["sensor_trouble"]:"tr"; 
       this._sensor_ac=keypad_config["sensor_ac"]!=null?keypad_config["sensor_ac"]:"ac"; 
-     // this._sensor_chime=keypad_config["sensor_chime"]!=null?keypad_config["sensor_chime"]:""; 
+      this._sensor_chime=keypad_config["sensor_chime"]!=null?keypad_config["sensor_chime"]:""; 
 
       this._cmd_stay=keypad_config["cmd_stay"]!=null?keypad_config["cmd_stay"]:"S";
       this._cmd_away=keypad_config["cmd_away"]!=null?keypad_config["cmd_away"]:"W"; 
@@ -236,19 +238,8 @@ export class keyPad extends LitElement  {
     
     window.source?.addEventListener("key_config", (e: Event) => {
 
-        let conf=localStorage.getItem("keypad_config");
-        if (conf === null) {
-          const messageEvent = e as MessageEvent;
-          let data=messageEvent.data;
-          if (isJson(data))
-            data = JSON.parse(data);
-          if ("iv" in data) data=decrypt(data); 
-          this.setConfig(data);
-          localStorage.setItem("keypad_config",JSON.stringify(data));
-        } else {
-            let data=JSON.parse(conf);
-            this.setConfig(data);
-        }
+        const config = receiveConfig(e as MessageEvent);
+        if (config) this.setConfig(config);
     });
     
     window.source?.addEventListener("state", (e: Event) => {
@@ -331,33 +322,8 @@ getConfig() {
 }
 
 sendKey(key) {
-     let data=JSON.stringify({
-         'keys': key,
-         'partition':this.current_partition,
-         'method': "POST",
-         'action': "set",
-         'oid': "alarm_panel",
-         'domain': "alarm_panel"         
-     });
-
-    fetch(`${basePath}/api`, {
-      method: "POST",
-      body: encrypt(data)
-    }).then((r) => {
-       if (!r.ok) {
-            console.log(r);
-            alert("Error: "+r.statusText+"\nPress F5 to reload the page");
-                //ev.target.renderRoot.querySelector('#el3').innerText = 'OTA upload error: '+res.statusText;
-            }  else {
-               // ev.target.renderRoot.querySelector('#el3').innerText = 'Uploaded ' + r.result.byteLength + ' bytes';
-            }
-    }).catch((error)=> {
-            console.log(error);
-            alert(error+"\nPress F5 to reload the page");
-    }   
-    
-)}
-
+    sendKeys(key, this.current_partition);
+}
 
 setPartition(e) {
     var p=e.currentTarget.getAttribute('state');
