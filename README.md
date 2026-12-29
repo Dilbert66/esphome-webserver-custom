@@ -13,7 +13,14 @@ You don't need this repository to use the pages. They are published at https://d
 
 ## Build
 
-You need Node.js 14 or 18.
+You need Node.js 18 (14 also works). With [nvm](https://github.com/nvm-sh/nvm), run these in this folder. They read the version from `.nvmrc`:
+
+```
+nvm install   # only the first time
+nvm use       # in each new terminal
+```
+
+Then install the packages and build:
 
 ```
 npm ci
