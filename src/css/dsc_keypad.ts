@@ -125,9 +125,9 @@ export default css`
   }
 
   button {
-    border-radius: 6px;
+    border-radius: 1rem;
     font-size: 1rem;
-    font-weight: 500;
+    font-weight: bold;
   }
   .digits button {
     font-size: 1.25rem;
