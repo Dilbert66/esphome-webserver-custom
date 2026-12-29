@@ -9,7 +9,8 @@ let context: AudioContext | undefined;
 let output: GainNode | undefined;
 let timer: number | undefined;
 let playing = 0;
-let playedOnceAt = -PERIOD_MS;
+let busyUntil = 0; // when the beeps that are playing end, in seconds of the audio clock
+let once = { at: -PERIOD_MS, count: 0, keypads: new WeakSet<object>() }; // the last beeps that were not repeated
 
 // The number of beeps of each keypad. They share one sound, as the panel often beeps on all partitions at once.
 const requests = new Map<object, { count: number; volume: number; done: boolean }>();
@@ -34,7 +35,8 @@ function play() {
     return;
   }
   output!.gain.value = Math.min(Math.max(volume, 0), 100) / 100;
-  const start = context!.currentTime + 0.02;
+  const start = Math.max(context!.currentTime + 0.02, busyUntil); // after the beeps that are still playing
+  busyUntil = start + (Math.min(count, MAX_BEEPS) + 1) * BEEP_SPACING;
   for (let i = 0; i < Math.min(count, MAX_BEEPS); i++) {
     const at = start + i * BEEP_SPACING;
     const tone = context!.createOscillator();
@@ -50,8 +52,12 @@ function play() {
   }
   // 1 and 2 beeps go on until the panel stops them, more are played once
   if (count > 2) {
-    playedOnceAt = performance.now();
-    for (const request of requests.values()) if (request.count > 2) request.done = true;
+    once = { at: performance.now(), count, keypads: new WeakSet<object>() };
+    for (const [keypad, request] of requests) {
+      if (request.count !== count) continue;
+      request.done = true;
+      once.keypads.add(keypad);
+    }
   }
 }
 
@@ -60,8 +66,12 @@ export function setBeeps(keypad: object, count: number, volume: number) {
   const request = requests.get(keypad);
   if (!(count > 0)) requests.delete(keypad);
   else if (request?.count === count) request.volume = volume;
-  // Another keypad may just have played the same beeps
-  else requests.set(keypad, { count, volume, done: count > 2 && performance.now() - playedOnceAt < PERIOD_MS });
+  else {
+    // Another keypad may just have played the same beeps. New beeps of this keypad are always played.
+    const done = count === once.count && !once.keypads.has(keypad) && performance.now() - once.at < PERIOD_MS;
+    if (done) once.keypads.add(keypad);
+    requests.set(keypad, { count, volume, done });
+  }
 
   const next = loudest().count;
   if (next && !context) {
