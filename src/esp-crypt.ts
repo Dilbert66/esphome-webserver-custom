@@ -145,14 +145,25 @@ export function isJson(str) {
        location.reload();
   }
   
+ /// Whether the page was loaded by a login. Only true once for each login.
+ export function loginJustTried(): boolean {
+       const tried = sessionStorage.getItem("login_tried") !== null;
+       sessionStorage.removeItem("login_tried");
+       return tried;
+  }
+
+ /// Handles the submit event of the login form (Enter or the Submit button).
  export async function login(e) {
+       e.preventDefault(); //Don't let the browser load the page again before the keys are saved.
        const username = this.shadowRoot.querySelector("#username").value;
        const password = this.shadowRoot.querySelector("#password").value;
        const stay = this.shadowRoot.querySelector("#stay_logged_in").checked;
 
        // Calculating the keys takes a few seconds on a phone. Show that first.
-       e.target.disabled = true;
-       e.target.innerText = "Logging in...";
+       // While the button is disabled, Enter does nothing either.
+       const button = e.target.querySelector("button");
+       button.disabled = true;
+       button.innerText = "Logging in...";
        await new Promise((resolve) => setTimeout(resolve, 50));
 
        const key = loginSecret(username, password);
@@ -165,6 +176,7 @@ export function isJson(str) {
 
        saveKeys(Base64.stringify(aeskey), Base64.stringify(hmackey), stay);
        localStorage.setItem("stay_logged_in", stay ? "yes" : "no");
+       sessionStorage.setItem("login_tried", "yes");
        location.reload();
 
   } 

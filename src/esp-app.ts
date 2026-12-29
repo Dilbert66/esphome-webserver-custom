@@ -15,7 +15,7 @@ import * as yaml from "js-yaml"
 
 
 
-import {encrypt,decrypt,isJson,initcrypt,cryptconf,login,logout,setLoginSettings,staysLoggedIn} from "./esp-crypt";
+import {encrypt,decrypt,isJson,initcrypt,cryptconf,login,logout,setLoginSettings,staysLoggedIn,loginJustTried} from "./esp-crypt";
 import { currentConfig, saveConfig, resetConfig } from "./keypad-config";
 
 window.source = new EventSource(getBasePath() + "/events");
@@ -78,6 +78,7 @@ export default class EspApp extends LitElement {
   @state() ping: number = 0;
   @state() connected: boolean = true;
   @state() lastUpdate: number = 0;
+  @state() loginFailed: boolean = false;
   @query("#beat")
   beat!: HTMLSpanElement;
 
@@ -161,7 +162,11 @@ export default class EspApp extends LitElement {
       let data=e.data
       if (isJson(data)) 
         data = JSON.parse(data); 
-      if (data['iv'] != null) data=decrypt(data);
+      if (data['iv'] != null) {
+        data=decrypt(data);
+        // The first ping after a login tells whether the keys are right
+        if (loginJustTried()) this.loginFailed = !data;
+      }
       if (data)
         this.setConfig(data);
         this.requestUpdate();
@@ -537,19 +542,18 @@ toggleLoginForm() {
  renderLogin() {
 
       return html`
-                <div id="login"  >   
-                <h3 class="login_row">Alarm Panel Login</h3>
-                <div class="login_row">
-                   <input  class="keypad" id="username" type="username" placeholder="Your username" autocomplete="off">
-                &nbsp;<input class="keypad" id="password" type="password" placeholder="Password">
-                </div>
-                <div class="login_row">
-                   <label><input id="stay_logged_in" type="checkbox" ?checked="${staysLoggedIn()}"> Stay logged in</label>
-                </div>
-<div class="login_row">                
-               <button  @click="${login}">Submit</button>
-               </div>
-</div>`;
+        <div id="login">
+          <form @submit="${login}">
+            <h3>Alarm Panel Login</h3>
+            ${this.loginFailed ? html`<p id="login_error" role="alert">Wrong username or password</p>` : nothing}
+            <label for="username">Username</label>
+            <input id="username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+            <label for="password">Password</label>
+            <input id="password" type="password">
+            <label class="login_stay"><input id="stay_logged_in" type="checkbox" ?checked="${staysLoggedIn()}"> Stay logged in</label>
+            <button type="submit">Log in</button>
+          </form>
+        </div>`;
   }
 //end
 
@@ -569,13 +573,69 @@ toggleLoginForm() {
 
         }
 
-        .login_row {
-           display: flex;
-          flex-wrap:wrap;
-          justify-content: center;
-          padding-bottom: 15px;
-
-         }          
+        #login form {
+          display: flex;
+          flex-direction: column;
+          max-width: 340px;
+          margin: 24px auto;
+          padding: 24px;
+          text-align: left;
+        }
+        #login h3 {
+          margin: 0 0 8px;
+          text-align: center;
+        }
+        #login label {
+          margin: 12px 0 4px;
+          font-size: 14px;
+        }
+        #login .login_stay {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          margin: 16px 0;
+          cursor: pointer;
+        }
+        /* Phones zoom in on a box with text smaller than 16px */
+        #username, #password {
+          width: 100%;
+          height: 44px;
+          padding: 0 12px;
+          font-size: 16px;
+          border: 1px solid rgba(127, 127, 127, 0.5);
+          border-radius: 8px;
+        }
+        #stay_logged_in {
+          width: 18px;
+          height: 18px;
+          margin: 0;
+        }
+        #login button {
+          height: 44px;
+          margin: 0;
+          font-size: 15px;
+          letter-spacing: normal;
+          text-transform: none;
+          color: white;
+          background-color: #0277bd;
+          border-radius: 8px;
+        }
+        #login button:hover {
+          background-color: #01579b;
+        }
+        #login button:disabled {
+          opacity: 0.6;
+          cursor: default;
+        }
+        #login_error {
+          margin: 8px 0 0;
+          padding: 8px 12px;
+          font-size: 14px;
+          text-align: center;
+          border: 1px solid #d32f2f;
+          border-radius: 8px;
+          background-color: rgba(211, 47, 47, 0.15);
+        }
         #cryptstate {
           float: left;
           height: 1rem;
