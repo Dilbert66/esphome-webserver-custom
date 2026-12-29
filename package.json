@@ -9,12 +9,15 @@
     "build:general": "KEYPAD=general vite build --emptyOutDir && npm run deploy:general",
     "build:dsc": "KEYPAD=dsc vite build --emptyOutDir && npm run deploy:dsc",
     "build:vista": "KEYPAD=vista vite build --emptyOutDir",
+    "build:v2": "vite build --config v2/vite.config.ts",
     "dev:general": "KEYPAD=general vite",
     "dev:dsc": "KEYPAD=dsc vite",
     "dev:vista": "KEYPAD=vista vite",
+    "dev:v2": "vite --config v2/vite.config.ts",
     "deploy:general": "./scripts/deploy.sh general",
     "deploy:dsc": "./scripts/deploy.sh dsc",
-    "deploy:vista": "./scripts/deploy.sh vista"
+    "deploy:vista": "./scripts/deploy.sh vista",
+    "deploy:v2": "./scripts/deploy.sh v2"
   },
   "dependencies": {
     "chart.js": "^4.4.1",

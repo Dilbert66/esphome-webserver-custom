@@ -7,6 +7,7 @@ The web pages for the `web_keypad` component in [esphome-components](https://git
 | `general` | Configurable keypad, used for Vista panels | `src/esp-keypad.ts` | `www_v3.js` |
 | `dsc` | DSC keypad | `src/dsc-keypad.ts` | `www_v3_dsc.js` |
 | `vista` | Older Vista design, not published | `src/vista-keypad.ts` | `www_v3_vista.js` |
+| `v2` | Older page, a separate codebase (see [v2/README.md](v2/README.md)) | `v2/src/` | `www.js` |
 
 You don't need this repository to use the pages. They are published at https://dilbert66.github.io/js_files/, and `web_keypad` uses them from there. See the esphome-components README for the settings.
 
@@ -26,6 +27,8 @@ JS_FILES_DIR=/path/to/js_files npm run build
 ```
 
 To build one page, use `npm run build:general`, `npm run build:dsc` or `npm run build:vista`. The `vista` page is only copied if you also run `npm run deploy:vista`.
+
+The older `v2` page (`www.js`, served for `version: 2`) is a separate, frozen codebase in [`v2/`](v2/). Build it with `npm run build:v2`; it is **not** copied to the website unless you run `npm run deploy:v2`. See [v2/README.md](v2/README.md) for an important caveat about reproducing the published page.
 
 To build without copying anything:
 
