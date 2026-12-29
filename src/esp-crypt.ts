@@ -45,8 +45,33 @@ let config: Config = {};
 export function initcrypt(conf:Config){
     config=conf;
     // There are no keys until the first login
-    config.aeskey=Base64.parse(localStorage.getItem("aeskey") ?? "");
-    config.hmackey=Base64.parse(localStorage.getItem("hmackey") ?? "");
+    config.aeskey=Base64.parse(savedKey("aeskey"));
+    config.hmackey=Base64.parse(savedKey("hmackey"));
+}
+
+// The keys are in localStorage with "Stay logged in", otherwise in sessionStorage, which the browser forgets when the
+// tab is closed.
+function savedKey(name: string): string {
+    return sessionStorage.getItem(name) || localStorage.getItem(name) || "";
+}
+
+function saveKeys(aeskey: string, hmackey: string, stay: boolean) {
+    forgetKeys();
+    const storage = stay ? localStorage : sessionStorage;
+    storage.setItem("aeskey", aeskey);
+    storage.setItem("hmackey", hmackey);
+}
+
+function forgetKeys() {
+    for (const storage of [localStorage, sessionStorage]) {
+        storage.removeItem("aeskey");
+        storage.removeItem("hmackey");
+    }
+}
+
+/// Whether "Stay logged in" was checked at the last login in this browser.
+export function staysLoggedIn(): boolean {
+    return localStorage.getItem("stay_logged_in") !== "no";
 }
 
 export function decrypt(obj) {
@@ -116,14 +141,14 @@ export function isJson(str) {
 }
 
   export function logout() {
-       localStorage.setItem("aeskey","");
-       localStorage.setItem("hmackey","");
+       forgetKeys();
        location.reload();
   }
   
  export async function login(e) {
        const username = this.shadowRoot.querySelector("#username").value;
        const password = this.shadowRoot.querySelector("#password").value;
+       const stay = this.shadowRoot.querySelector("#stay_logged_in").checked;
 
        // Calculating the keys takes a few seconds on a phone. Show that first.
        e.target.disabled = true;
@@ -138,8 +163,8 @@ export function isJson(str) {
        var hmacHasher = HMAC.create(SHA256Algo, key);
        var hmackey=hmacHasher.finalize("hmackey"); 
 
-       localStorage.setItem("aeskey",Base64.stringify(aeskey));
-       localStorage.setItem("hmackey",Base64.stringify(hmackey));
+       saveKeys(Base64.stringify(aeskey), Base64.stringify(hmackey), stay);
+       localStorage.setItem("stay_logged_in", stay ? "yes" : "no");
        location.reload();
 
   } 

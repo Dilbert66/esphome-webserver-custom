@@ -15,7 +15,7 @@ import * as yaml from "js-yaml"
 
 
 
-import {encrypt,decrypt,isJson,initcrypt,cryptconf,login,logout,setLoginSettings} from "./esp-crypt";
+import {encrypt,decrypt,isJson,initcrypt,cryptconf,login,logout,setLoginSettings,staysLoggedIn} from "./esp-crypt";
 import { currentConfig, saveConfig, resetConfig } from "./keypad-config";
 
 window.source = new EventSource(getBasePath() + "/events");
@@ -542,6 +542,9 @@ toggleLoginForm() {
                 <div class="login_row">
                    <input  class="keypad" id="username" type="username" placeholder="Your username" autocomplete="off">
                 &nbsp;<input class="keypad" id="password" type="password" placeholder="Password">
+                </div>
+                <div class="login_row">
+                   <label><input id="stay_logged_in" type="checkbox" ?checked="${staysLoggedIn()}"> Stay logged in</label>
                 </div>
 <div class="login_row">                
                <button  @click="${login}">Submit</button>
