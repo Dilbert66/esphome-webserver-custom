@@ -1,16 +1,39 @@
 {
-  "name": "esphome-webserver",
+  "name": "esphome-webserver-custom",
   "version": "3.0.0",
+  "private": true,
   "license": "MIT",
-  "workspaces": [
-    "packages/*"
-  ],
   "scripts": {
-    "build": "npm run build:packages && npm run deploy",
-    "build:packages": "npm run build --workspaces --if-present",
-    "deploy": "npm run deploy --workspaces --if-present"
+    "start": "npm run dev:general",
+    "build": "npm run build:general && npm run build:dsc",
+    "build:general": "KEYPAD=general vite build --emptyOutDir && npm run deploy:general",
+    "build:dsc": "KEYPAD=dsc vite build --emptyOutDir && npm run deploy:dsc",
+    "build:vista": "KEYPAD=vista vite build --emptyOutDir",
+    "dev:general": "KEYPAD=general vite",
+    "dev:dsc": "KEYPAD=dsc vite",
+    "dev:vista": "KEYPAD=vista vite",
+    "deploy:general": "./scripts/deploy.sh general",
+    "deploy:dsc": "./scripts/deploy.sh dsc",
+    "deploy:vista": "./scripts/deploy.sh vista"
   },
   "dependencies": {
-    "crypto-es": "^2.1.0"
+    "chart.js": "^4.4.1",
+    "crypto-es": "^2.1.0",
+    "iconify-icon": "^1.0.8",
+    "js-yaml": "^4.1.0",
+    "lit": "^2.0.2"
+  },
+  "devDependencies": {
+    "rollup-plugin-gzip": "^2.5.0",
+    "rollup-plugin-minify-html-template-literals": "^1.2.0",
+    "@rollup/plugin-node-resolve": "^13.0.6",
+    "@rollup/plugin-replace": "^3.0.0",
+    "@types/node": "^15.12.1",
+    "rollup-plugin-strip-banner": "^2.0.0",
+    "typescript": "^4.1.3",
+    "vite": "^2.3.6",
+    "vite-plugin-html": "^2.1.1",
+    "vite-plugin-package-version": "^1.0.2",
+    "vite-plugin-singlefile": "^0.5.1"
   }
 }

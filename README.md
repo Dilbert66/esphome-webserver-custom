@@ -1,111 +1,56 @@
-# esphome-webserver
-A Lit Element web component htm webserver for esphome devices. 
+# Alarm keypad web pages
 
-###  Features
+The web pages for the `web_keypad` component in [esphome-components](https://github.com/Dilbert66/esphome-components). They show an alarm keypad for each partition, the device's entities and its log. This is a customised version of [esphome-webserver](https://github.com/esphome/esphome-webserver).
 
-- 30 sec heartbeat showing node connection is active
-- Built with Lit Element web components
-- Completely standalone - no other external dependencies  9K compressed
-- Light and Dark themes
-- Primary theme - currently light blue - can be overridden
-- Embedded ESP home logo svg
-- Entities are discovered and display
-- No css fetch - index page fetches one js file
+| Page | Keypad | Source | Published as |
+|---|---|---|---|
+| `general` | Configurable keypad, used for Vista panels | `src/esp-keypad.ts` | `www_v3.js` |
+| `dsc` | DSC keypad | `src/dsc-keypad.ts` | `www_v3_dsc.js` |
+| `vista` | Older Vista design, not published | `src/vista-keypad.ts` | `www_v3_vista.js` |
 
-dark scheme desktop:
-====================
-![web_server-v2](https://user-images.githubusercontent.com/5050824/141174356-789cc160-46a1-43fc-9a86-ed5a764c35d7.png)
+You don't need this repository to use the pages. They are published at https://dilbert66.github.io/js_files/, and `web_keypad` uses them from there. See the esphome-components README for the settings.
 
-Light scheme on mobile:
-=======================
-![image](https://user-images.githubusercontent.com/5050824/141175240-95b5b74e-d8c8-48bc-9d6d-053ebeaf8910.png)
+## Build
 
-### Near future:
-
-- [ ] Support for compressed files in flash for Standalone no internet nodes
-- [ ] Add Climate
-- [x] Add Select drop list
-- [ ] Add Number editing
-- [ ] Potentially use an optional card layout instead of a table
-
-## Example entry for `config.yaml`:
-
-```yaml
-web_server:
-  port: 80
-  css_url: ""
-  js_url: https://esphome.io/_static/v2/www.js
-  version: 2
-```
-
-development
-===========
+You need Node.js 14 or 18.
 
 ```
-git clone https://github.com/esphome/esphome-webserver.git
-cd esphome-webserver
-npm install
-```
-
-Build and deploy all packages from the root directory:
-````
-npm run build
-````
-
-### Work with specific packages
-Starts a dev server on http://localhost:3000
-```
-cd packages/v2
-npm run start
-```
-
-proxy
-======
-Events from a real device can be proxied for development by using the `PROXY_TARGET` environment variable.
-
-```
-PROXY_TARGET=http://nodemcu.local npm run build
-# and/or
-PROXY_TARGET=http://nodemcu.local npm run serve
-```
-
-Alternatively, update this line in `packages/[version]/vite.config.ts` to point to your real device.
-```js
-const proxy_target = process.env.PROXY_TARGET || "http://nodemcu.local";
-```
-
-The json api will POST to the real device and the events are proxied
-
-build
-=====
-```js
-cd packages/v2
+npm ci
 npm run build
 ```
-The build files are copied to _static/v2 usually for deployment to https://oi.esphome.io/v2 or your /local/www Home Assistant folder
 
-If you customise, you can deploy to your local Home Assistant /local/www/_static/v2 and use:
+This builds the `general` and `dsc` pages into `_static/`, and copies them to `~/dev/dilbert66.github.io/js_files`. Commit and push that repository to publish them. If your copy is somewhere else, set `JS_FILES_DIR`:
 
-```yaml
-web_server:
-  port: 80
-  version: 2
-  js_url: http://homeassistant.local:8123/local/_static/v2/www.js
+```
+JS_FILES_DIR=/path/to/js_files npm run build
 ```
 
-To use a specific version of a CDN hosted device dashboard, you can use the following override as an example:
-```yaml
-web_server:
-  port: 80
-  version: 3
-  js_url: https://oi.esphome.io/v3/www.js
+To build one page, use `npm run build:general`, `npm run build:dsc` or `npm run build:vista`. The `vista` page is only copied if you also run `npm run deploy:vista`.
+
+To build without copying anything:
+
+```
+KEYPAD=dsc npx vite build
 ```
 
-serve
-=====
-```js
-cd packages/v2
-npm run serve
+## Try your changes
+
+This starts a development server on http://localhost:5001 that reloads the page as you edit. It gets its data from a real device:
+
 ```
-Starts a production test server on http://localhost:5001
-Events and the json api are proxied.
+PROXY_TARGET=mydevice.local npm run dev:dsc
+```
+
+Use `dev:general` or `dev:vista` for the other pages. The devices used without `PROXY_TARGET` are listed at the top of `vite.config.ts`. **The keypad controls the real panel**, so the keys you press are sent to it.
+
+## Add a keypad
+
+1. Create `src/my-keypad.ts`. It must define the `esp-keypad` element, like the other keypads do.
+2. Add it to `keypads` at the top of `vite.config.ts`.
+3. Add its `build:`, `dev:` and `deploy:` commands to `package.json`, and its file name to `scripts/deploy.sh`.
+
+Everything else in `src/` is shared by all pages.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

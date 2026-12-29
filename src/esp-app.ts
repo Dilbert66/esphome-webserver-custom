@@ -6,8 +6,7 @@ import "./esp-log";
 import "./esp-switch";
 import "./esp-range-slider";
 import "./esp-logo";
-import "./dsc-keypad"
-//import "./vista-keypad"
+import "@keypad" // The keypad to show, chosen by the build (see vite.config.ts)
 import cssReset from "./css/reset";
 import cssButton from "./css/button";
 import cssApp from "./css/app";
@@ -136,9 +135,7 @@ export default class EspApp extends LitElement {
     c.crypt=config.crypt;
     initcrypt(c);
 
-    if (config.cid) {
- this.sendAck(config.cid);
-}
+    if (config.cid) this.sendAck(config.cid);
     if (config.cid ) 
         this.hideLoginForm();
     this.requestUpdate(); 
@@ -193,7 +190,7 @@ export default class EspApp extends LitElement {
     });
     window.source.addEventListener("error", (e: Event) => {
       console.dir(e);
-      console.log("Lost event stream!")
+      //console.log("Lost event stream!")
       this.connected = false;
       this.requestUpdate();
     });
@@ -251,18 +248,6 @@ this.renderRoot.querySelector('#el1').click();
 }
 
 
-//renderWifi() {
-//    if (!this.config.cid) return nothing;
-//     return html`<div class="tab-header">Wifi Update</div>
-//<div class="tab-container">
-//        <span><input id="ssid" name="ssid" length="32" placeholder="SSID" /></span> <br/>
-//        <span><input id="psk" name="psk" length="64" type="password" placeholder="Password" /></span> <br/>
-//        <br/>
-//        <button class="btn" @click="${this.wifisave}">Save</button>
-//    </div>`;
-//
-//}
-
 //this.renderRoot.querySelector('#showlogin').innerText
   renderOta() {
     if (this.config.ota) {
@@ -278,35 +263,6 @@ this.renderRoot.querySelector('#el1').click();
 
     }
   }
-
-
-
-
-//wifisave(key) {
-//        let basePath = getBasePath(); 
-//       const ssid = this.shadowRoot.querySelector("#ssid").value;
-//       const psk = this.shadowRoot.querySelector("#psk").value;
-//     let data=JSON.stringify({
-//         'domain': 'wifisave',
-//         'ssid': ssid,
-//         'psk':psk,
-//      });
-//console.log(data);
-//    fetch(`${basePath}/api`, {
-//      method: "POST",
-//      body: encrypt(data)
-//    }).then((r) => {
-//       if (!r.ok) {
-//            console.log(r);
-//                //ev.target.renderRoot.querySelector('#el3').innerText = 'OTA upload error: '+res.statusText;
-//            }  else {
-//               // ev.target.renderRoot.querySelector('#el3').innerText = 'Uploaded ' + r.result.byteLength + ' bytes';
-//            }
-//    }).catch((error)=> {
-//            console.log(error);
-//     }   
-//    
-//)}
 
 upload(ev: any) {
 const controller = new AbortController();
@@ -411,13 +367,10 @@ ${this.renderConfig()}
 
         ${this.renderLog()}
       </main>
-    `;
+    `
   }
 
-//  render() {
-//  return this.renderPage();
-//}
-//
+
 
   private _updateUptime(e: MessageEvent) {
     if (e.lastEventId) {

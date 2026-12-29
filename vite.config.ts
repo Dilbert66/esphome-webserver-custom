@@ -8,11 +8,43 @@ import { viteSingleFile } from "vite-plugin-singlefile";
 import { minifyHtml as ViteMinifyHtml } from "vite-plugin-html";
 import stripBanner from "rollup-plugin-strip-banner";
 import replace from "@rollup/plugin-replace";
+import { resolve } from "path";
 
-const proxy_target = process.env.PROXY_TARGET || "http://dscalarmc3idf.local";
+// The pages this project can build. Choose one with KEYPAD=general (default), dsc or vista.
+//   source: the keypad in src/    output: the published file name    device: used by the development server
+// Don't use vite's --mode for this. Any mode other than "production" builds the larger development code.
+const keypads = {
+  general: { source: "esp-keypad", output: "www_v3", device: "http://vistaalarmtest1.local" },
+  dsc: { source: "dsc-keypad", output: "www_v3_dsc", device: "http://dscalarmc3idf.local" },
+  vista: { source: "vista-keypad", output: "www_v3_vista", device: "http://vistaalarmtest1.local" },
+};
+const name = process.env.KEYPAD || "general";
+const keypad = keypads[name];
+if (!keypad) {
+  throw new Error(`Unknown KEYPAD "${name}". Use ${Object.keys(keypads).join(", ")}.`);
+}
+
+// The development server forwards the page's requests to a device: PROXY_TARGET=mydevice.local npm run dev:dsc
+const target = process.env.PROXY_TARGET || keypad.device;
+const device = new URL(target.includes("://") ? target : `http://${target}`).origin;
+const to_device = {
+  target: device,
+  changeOrigin: true,
+  configure: (proxy) => {
+    // The device refuses requests from other sites. Ours come from this server, so show them as the device's own.
+    proxy.on("proxyReq", (proxyReq, req) => {
+      if (req.headers.origin === `http://${req.headers.host}`) {
+        proxyReq.setHeader("origin", device);
+      }
+    });
+  },
+};
 
 export default defineConfig({
   clearScreen: false,
+  resolve: {
+    alias: { "@keypad": resolve(__dirname, `src/${keypad.source}.ts`) },
+  },
   plugins: [
     {
       ...nodeResolve({ exportConditions: ["development"] }),
@@ -58,7 +90,7 @@ export default defineConfig({
   build: {
     brotliSize: false,
     // cssCodeSplit: true,
-    outDir: "../../_static/keypad",
+    outDir: `_static/${name}`,
     polyfillModulePreload: false,
     rollupOptions: {
       output: {
@@ -67,7 +99,7 @@ export default defineConfig({
         }, // create one js bundle,
         chunkFileNames: "[name].js",
         assetFileNames: "www[extname]",
-        entryFileNames: "www_keypadv3_dsc.js",
+        entryFileNames: `${keypad.output}.js`,
       },
     },
   },
@@ -77,23 +109,10 @@ export default defineConfig({
     port: 5001,
     strictPort: true,
     proxy: {
-      "/light": proxy_target,
-      "/select": proxy_target,
-      "/cover": proxy_target,
-      "/switch": proxy_target,
-      "/button": proxy_target,
-      "/fan": proxy_target,
-      "/lock": proxy_target,
-      "/number": proxy_target,
-      "/climate": proxy_target,
-      "/events": proxy_target,
-      "/text": proxy_target,
-      "/date": proxy_target,
-      "/time": proxy_target,
-      "/alarm_panel": proxy_target,
-      "/update" : proxy_target,
-      "/chunk" : proxy_target,
-      "/wifisave" : proxy_target,
+      "/events": to_device,
+      "/api": to_device,
+      "/alarm_panel": to_device,
+      "/update": to_device,
     },
   },
 });

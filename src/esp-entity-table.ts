@@ -7,6 +7,7 @@ import cssEntityTable from "./css/esp-entity-table";
 import cssTab from "./css/tab";
 import "./esp-entity-chart";
 import "iconify-icon";
+import {isJson,encrypt,decrypt} from "./esp-crypt";
 
 interface entityConfig {
   unique_id: string;
@@ -65,7 +66,7 @@ export function getBasePath() {
 }
 
 interface RestAction {
-  restAction(entity?: entityConfig, action?: string): void;
+  restAction(entity?: entityConfig, action?: string, option?: string,value?: string): void;
 }
 
 @customElement("esp-entity-table")
@@ -84,47 +85,22 @@ export class EntityTable extends LitElement implements RestAction {
     "Diagnostic",
   ];
 
+  private _unknown_state_events: {[key: string]: number} = {};
+
   connectedCallback() {
     super.connectedCallback();
-    window.source?.addEventListener("state", (e: Event) => {
+
+    window.source?.addEventListener('state', (e: Event) => {
       const messageEvent = e as MessageEvent;
-      const data = JSON.parse(messageEvent.data);
+
+      var data=messageEvent.data;
+      if (isJson(data))
+        data = JSON.parse(data); 
+      if (data['iv'] != null) data=decrypt(data);
+     // const data = JSON.parse(messageEvent.data);
       let idx = this.entities.findIndex((x) => x.unique_id === data.id);
-      if (idx === -1 && data.id) {
-        // Dynamically add discovered..
-        let parts = data.id.split("-");
-        let entity = {
-          ...data,
-          domain: parts[0],
-          unique_id: data.id,
-          id: parts.slice(1).join("-"),
-          entity_category: data.entity_category,
-          sorting_group: data.sorting_group ?? (EntityTable.ENTITY_CATEGORIES[parseInt(data.entity_category)] || EntityTable.ENTITY_UNDEFINED),
-          value_numeric_history: [data.value],
-        } as entityConfig;
-        entity.has_action = this.hasAction(entity);
-        if (entity.has_action) {
-          this.has_controls = true;
-        }
-        this.entities.push(entity);
-        this.entities.sort((a, b) => {  
-          const sortA = a.sorting_weight ?? a.name;  
-          const sortB = b.sorting_weight ?? b.name;  
-          return a.sorting_group < b.sorting_group
-            ? -1  
-            : a.sorting_group === b.sorting_group
-            ? sortA === sortB
-              ? a.name.toLowerCase() < b.name.toLowerCase()
-                ? -1
-                : 1
-              : sortA < sortB
-                ? -1
-                : 1
-            : 1
-        });
-        this.requestUpdate();
-      } else {
-        if (typeof data.value === "number") {
+      if (idx != -1 && data.id) {
+        if (typeof data.value === 'number') {
           let history = [...this.entities[idx].value_numeric_history];
           history.push(data.value);
           this.entities[idx].value_numeric_history = history.splice(-50);
@@ -135,12 +111,85 @@ export class EntityTable extends LitElement implements RestAction {
         delete data.unique_id;
         Object.assign(this.entities[idx], data);
         this.requestUpdate();
+      } else {
+        // is it a `detail_all` event already?
+        if (data?.name) {
+          this.addEntity(data);
+        } else {
+          if (this._unknown_state_events[data.id]) {
+            this._unknown_state_events[data.id]++;
+          } else {
+            this._unknown_state_events[data.id] = 1;
+          }
+          // ignore the first few events, maybe the esp will send a detail_all
+          // event soon
+          if (this._unknown_state_events[data.id] < 1 || data.id == undefined) {
+            return;
+          }
+
+          let parts = data.id.split('-');
+          let domain = parts[0];
+          let id = parts.slice(1).join('-');
+          let cmd = JSON.stringify({
+                'domain': domain,
+                'oid': id,
+                'detail':"all",
+                'method': "POST"
+            });
+
+          fetch(`${this._basePath}/api`, {
+           method: "POST",
+           body: encrypt(cmd),
+          })
+              .then((r) => {
+          //      console.log(r);
+                if (!r.ok) {
+                  throw new Error(`HTTP error! Status: ${r.status}`);
+                }
+                return r.json();
+              })
+              .then((data) => {
+                if (isJson(data))
+                    data = JSON.parse(data); 
+                if (data['iv'] != null) data=decrypt(data);
+            //    console.log(data);
+                this.addEntity(data);
+              })
+              .catch((error) => {
+                console.error('Fetch error:', error);
+              });
+
+//          fetch(`${this._basePath}/${domain}/${id}?detail=all`, {
+//            method: 'GET',
+//         })
+//              .then((r) => {
+//                console.log(r);
+//                if (!r.ok) {
+//                  throw new Error(`HTTP error! Status: ${r.status}`);
+//                }
+//                return r.json();
+//              })
+//              .then((data) => {
+//                if (isJson(data))
+//                    data = JSON.parse(data); 
+//                 if (data['iv'] != null) data=decrypt(data);
+//                 console.log(data);
+//                this.addEntity(data);
+//              })
+//              .catch((error) => {
+//                console.error('Fetch error:', error);
+//              });
+        }
       }
     });
 
     window.source?.addEventListener("sorting_group", (e: Event) => {
       const messageEvent = e as MessageEvent;
-      const data = JSON.parse(messageEvent.data);
+    //  const data = JSON.parse(messageEvent.data);
+      var data=messageEvent.data;
+      if (isJson(data))
+        data = JSON.parse(data); 
+      if (data['iv'] != null) data=decrypt(data);
       const groupIndex = this.groups.findIndex((x) => x.name === data.name);
       if (groupIndex === -1) {
         let group = {
@@ -166,6 +215,45 @@ export class EntityTable extends LitElement implements RestAction {
     });
   }
 
+  addEntity(data: any) {
+    let idx = this.entities.findIndex((x) => x.unique_id === data.id);
+    if (idx === -1 && data.id) {
+      // Dynamically add discovered..
+      let parts = data.id.split("-");
+      let entity = {
+        ...data,
+        domain: parts[0],
+        unique_id: data.id,
+        id: parts.slice(1).join("-"),
+        entity_category: data.entity_category,
+        sorting_group: data.sorting_group ?? (EntityTable.ENTITY_CATEGORIES[parseInt(data.entity_category)] || EntityTable.ENTITY_UNDEFINED),
+        value_numeric_history: [data.value],
+      } as entityConfig;
+      entity.has_action = this.hasAction(entity);
+      if (entity.has_action) {
+        this.has_controls = true;
+      }
+      this.entities.push(entity);
+      this.entities.sort((a, b) => {  
+        const sortA = a.sorting_weight ?? a.name;  
+        const sortB = b.sorting_weight ?? b.name;  
+        return a.sorting_group < b.sorting_group
+          ? -1  
+          : a.sorting_group === b.sorting_group
+          ? sortA === sortB
+            ? a.name.toLowerCase() < b.name.toLowerCase()
+              ? -1
+              : 1
+            : sortA < sortB
+              ? -1
+              : 1
+          : 1
+      });
+      this.requestUpdate();
+    }
+    
+  }
+
   hasAction(entity: entityConfig): boolean {
     return `render_${entity.domain}` in this._actionRenderer;
   }
@@ -178,14 +266,35 @@ export class EntityTable extends LitElement implements RestAction {
     );
   }
 
-  restAction(entity: entityConfig, action: string) {
-    fetch(`${this._basePath}/${entity.domain}/${entity.id}/${action}`, {
+//  restAction(entity: entityConfig, action: string) {
+//    fetch(`${this._basePath}/${entity.domain}/${entity.id}/${action}`, {
+//      method: "POST",
+//      headers:{
+//        'Content-Type': 'application/x-www-form-urlencoded'
+//      },
+//    }).then((r) => {
+//      console.log(r);
+//    });
+//  }
+
+  restAction(entity: entityConfig, action : string, option: string, value: string) {
+     let cmd = JSON.stringify({
+                'domain': entity.domain,
+                'oid': entity.id,
+                'action': action,
+                 [option]: value,
+                'method': "POST"
+            });
+     fetch(`${this._basePath}/api`, {
       method: "POST",
-      body: "true",
+      body: encrypt(cmd),
     }).then((r) => {
-      console.log(r);
-    });
-  }
+      //console.log(r);
+    });  
+   
+    
+  }  
+
 
   renderShowAll() {
     if (
@@ -328,7 +437,7 @@ class ActionRenderer {
     let a = action || label.toLowerCase();
     return html`<button
       class="abutton"
-      @click=${() => this.actioner?.restAction(entity, a)}
+      @click=${() => this.actioner?.restAction(entity, a,'','')}
     >
       ${label}
     </button>`;
@@ -364,7 +473,7 @@ class ActionRenderer {
       .state=${entity.state}
       @state="${(e: CustomEvent) => {
         let act = "turn_" + e.detail.state;
-        this.actioner?.restAction(entity, act.toLowerCase());
+        this.actioner?.restAction(entity, act.toLowerCase(),'','');
       }}"
     ></esp-switch>`;
   }
@@ -380,8 +489,9 @@ class ActionRenderer {
       @change="${(e: Event) => {
         const val = (<HTMLTextAreaElement>e.target)?.value;
         this.actioner?.restAction(
-          entity,
-          `${action}?${opt}=${encodeURIComponent(val)}`
+//          entity,
+//          `${action}?${opt}=${encodeURIComponent(val)}`
+entity, `${action}`,`${opt}`,`${val}`
         );
       }}"
     >
@@ -418,7 +528,8 @@ class ActionRenderer {
           .value="${value}"
           @change="${(e: Event) => {
             const val = (<HTMLTextAreaElement>e.target)?.value;
-            this.actioner?.restAction(entity, `${action}?${opt}=${val}`);
+           // this.actioner?.restAction(entity, `${action}?${opt}=${val}`);
+          this.actioner?.restAction(entity, `${action}`,`${opt}`,`${val}`);
           }}"
         />
         <label>${max || 100}</label>
@@ -433,7 +544,8 @@ class ActionRenderer {
         .value="${value}"
         @state="${(e: CustomEvent) => {
             const val = (<HTMLTextAreaElement>e.target)?.value;
-            this.actioner?.restAction(entity, `${action}?${opt}=${e.detail.state}`);
+           // this.actioner?.restAction(entity, `${action}?${opt}=${e.detail.state}`);
+          this.actioner?.restAction(entity, `${action}`,`${opt}`,`${e.detail.state}`);
           }}"
       ></esp-range-slider>`;
     }
@@ -460,10 +572,11 @@ class ActionRenderer {
         .value="${value!}"
         @change="${(e: Event) => {
           const val = (<HTMLTextAreaElement>e.target)?.value;
-          this.actioner?.restAction(
-            entity,
-            `${action}?${opt}=${encodeURIComponent(val)}`
-          );
+//          this.actioner?.restAction(
+//            entity,
+//            `${action}?${opt}=${encodeURIComponent(val)}`
+//          );
+          this.actioner?.restAction(entity, `${action}`,`${opt}`,`${encodeURIComponent(val)}`);
         }}"
       />
     `;
@@ -488,7 +601,8 @@ class ActionRenderer {
         value="#${u16tohex(value?.r)}${u16tohex(value?.g)}${u16tohex(value?.b)}"
         @change="${(e: Event) => {
           const val = (<HTMLTextAreaElement>e.target)?.value;
-          this.actioner?.restAction(entity, `${action}?${rgb_to_str(val)}`);
+         // this.actioner?.restAction(entity, `${action}?${rgb_to_str(val)}`);
+             this.actioner?.restAction(entity, `${action}`,``,`${rgb_to_str(val)}`);
         }}"
       />
     </div>`;
