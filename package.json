@@ -20,7 +20,6 @@
     "deploy:v2": "./scripts/deploy.sh v2"
   },
   "dependencies": {
-    "chart.js": "^4.4.1",
     "crypto-es": "^2.1.0",
     "iconify-icon": "^1.0.8",
     "js-yaml": "^4.1.0",

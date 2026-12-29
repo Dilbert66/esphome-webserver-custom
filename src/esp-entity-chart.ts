@@ -1,63 +1,34 @@
-import { html, css, LitElement, TemplateResult, nothing } from "lit";
-import { customElement, state, property } from "lit/decorators.js";
-import {
-  Chart,
-  Colors,
-  LineController,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-} from "chart.js";
+import { html, css, LitElement, nothing } from "lit";
+import { customElement, property } from "lit/decorators.js";
 
-Chart.register(
-  Colors,
-  LineController,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement
-);
-
+/// Graph of the last values of a sensor, drawn behind its row.
 @customElement("esp-entity-chart")
 export class ChartElement extends LitElement {
-  @property({ type: Array }) chartdata = [];
-  private chartSubComponent: Chart;
+  @property({ type: Array }) chartdata: number[] = [];
 
-  constructor() {
-    super();
-  }
+  render() {
+    const values = this.chartdata.filter((v) => Number.isFinite(v));
+    if (!values.length) return nothing;
 
-  updated(changedProperties: Map<string, unknown>) {
-    super.updated(changedProperties);
-    if (changedProperties.has("chartdata")) {
-      this.chartSubComponent.data.datasets[0].data = this.chartdata;
-      this.chartSubComponent.data.labels = this.chartdata;
-      this.chartSubComponent?.update();
-    }
-  }
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    // The drawing is 100 by 100 and stretched to size. The margin keeps the dots inside.
+    const points = values.map((v, i) => [
+      values.length > 1 ? 1 + (98 * i) / (values.length - 1) : 50,
+      max > min ? 5 + (90 * (max - v)) / (max - min) : 50,
+    ]);
+    const label = (v: number) => String(Number(v.toPrecision(7)));
 
-  firstUpdated() {
-    const ctx = this.renderRoot.querySelector("canvas").getContext("2d");
-    this.chartSubComponent = new Chart(ctx, {
-      type: "line",
-      data: {
-        labels: this.chartdata,
-        datasets: [
-          {
-            data: this.chartdata,
-            borderWidth: 1,
-            tension: 0.3,
-          },
-        ],
-      },
-      options: {
-        plugins: { legend: { display: false } },
-        scales: { x: { display: false }, y: { position: "right" } },
-        responsive: true,
-        maintainAspectRatio: false,
-      },
-    });
+    return html`
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        <path d="M${points.join("L")}" />
+        <path class="dots" d="${points.map((p) => `M${p}h0`).join("")}" />
+      </svg>
+      <div>
+        <span>${label(max)}</span>
+        ${max > min ? html`<span>${label(min)}</span>` : nothing}
+      </div>
+    `;
   }
 
   static get styles() {
@@ -69,15 +40,35 @@ export class ChartElement extends LitElement {
         width: calc(100% - 42px);
         z-index: -100;
         opacity: 0.1;
+        display: flex;
       }
       :host-context(.expanded) {
         height: 240px !important;
         opacity: 0.5;
       }
+      svg {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+      }
+      path {
+        fill: none;
+        stroke: #36a2eb;
+        stroke-width: 1px;
+        stroke-linejoin: round;
+        vector-effect: non-scaling-stroke;
+      }
+      .dots {
+        stroke-width: 6px;
+        stroke-linecap: round;
+      }
+      div {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding-left: 6px;
+        font-size: 12px;
+      }
     `;
-  }
-
-  render() {
-    return html`<canvas></canvas>`;
   }
 }

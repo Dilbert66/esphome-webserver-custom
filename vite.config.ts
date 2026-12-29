@@ -88,6 +88,8 @@ export default defineConfig({
     },
   ],
   build: {
+    minify: "terser", // smaller than the default, esbuild
+    terserOptions: { compress: { passes: 2 } },
     brotliSize: false,
     // cssCodeSplit: true,
     outDir: `_static/${name}`,
