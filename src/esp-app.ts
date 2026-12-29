@@ -467,7 +467,7 @@ toggleLoginForm() {
                 numbers.push(i);
             }
            return html`
-        ${numbers.map(num => html`<div class="keypad"><esp-keypad .current_partition=${num} .scheme="${this.scheme}"></esp-keypad></div>`)}`;
+        ${numbers.map(num => html`<div class="keypad"><esp-keypad .current_partition=${num} .scheme="${this.scheme}" .offline=${!this.connected}></esp-keypad></div>`)}`;
   }  
 
 

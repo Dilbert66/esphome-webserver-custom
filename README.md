@@ -55,7 +55,7 @@ Use `dev:general` or `dev:vista` for the other pages. The devices used without `
 
 ## Add a keypad
 
-1. Create `src/my-keypad.ts`. It must define the `esp-keypad` element, like the other keypads do.
+1. Create `src/my-keypad.ts`. It must define the `esp-keypad` element, like the other keypads do. Extend `AlarmKeypad` from `src/alarm-keypad.ts`: it handles the layout, the values from the device, the display and sending keys.
 2. Add it to `keypads` at the top of `vite.config.ts`.
 3. Add its `build:`, `dev:` and `deploy:` commands to `package.json`, and its file name to `scripts/deploy.sh`.
 
