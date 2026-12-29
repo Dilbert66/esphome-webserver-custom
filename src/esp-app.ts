@@ -79,6 +79,9 @@ export default class EspApp extends LitElement {
   @state() connected: boolean = true;
   @state() lastUpdate: number = 0;
   @state() loginFailed: boolean = false;
+  @state() configOpen: boolean = false;
+  @state() configText: string = "";
+  @state() configError: string = "";
   @query("#beat")
   beat!: HTMLSpanElement;
 
@@ -358,10 +361,10 @@ const signal = controller.signal;
         </div>
 
         ${this.renderTitle()}
-${this.renderConfig()}
       </header>
 
       ${this.renderLogin()}
+      ${this.renderConfig()}
       ${this.renderConnectionLost()}
 
       <div class="keypad_row">
@@ -446,7 +449,7 @@ toggleLoginForm() {
 
   renderConfigButton() {
       if (this.config.cid==0) return nothing;
-      return html`<button id="showedit" @click="${this.toggleEditForm}"><iconify-icon icon="mdi:cog"></iconify-icon>Config</button>`;
+      return html`<button id="showedit" @click="${this.configOpen ? this.closeConfig : this.openConfig}"><iconify-icon icon="mdi:cog"></iconify-icon>Config</button>`;
   }
 
   renderLoginButton() {
@@ -470,26 +473,16 @@ toggleLoginForm() {
   }  
 
 
-    toggleEditForm() {
-            if (this.renderRoot.querySelector('#editform').classList=="hide") {
-        const err = this.shadowRoot.getElementById("yaml_error");
-    try {         this.renderRoot.querySelector('#config_field').value=yaml.dump(currentConfig());
-        } catch (e) {
-            err.innerText=e;
-            console.log(e);
-}
-                this.renderRoot.querySelector('#showedit').className="hide";
-                this.renderRoot.querySelector('#editform').className="";
-            } else {
-                this.renderRoot.querySelector('#config_field').value="";
-                this.shadowRoot.getElementById("yaml_error").innerText="";
-                this.renderRoot.querySelector('#showedit').className="";
-                this.renderRoot.querySelector('#editform').className="hide";
-
-            }
-         
+    openConfig() {
+        const config = currentConfig();
+        this.configText = config ? yaml.dump(config) : "";
+        this.configError = "";
+        this.configOpen = true;
     }
 
+    closeConfig() {
+        this.configOpen = false;
+    }
 
     resetConfig() {
      if (confirm("Are you sure you want reset the config to default?" ) == true) {
@@ -502,43 +495,40 @@ toggleLoginForm() {
 
 
     renderConfig() {
-         if (this.config.cid==0) return;
+        if (!this.configOpen || this.config.cid==0) return nothing;
         return html`
-       <div>
-        <div class="hide" id="editform">
-<div >
-                <button style="font-size: 0.6rem;" @click="${this.toggleEditForm}">Exit</button>
-                <button style="font-size: 0.6rem;" @click="${this.saveConfig}">Save</button>
-                <button style="font-size: 0.6rem;" @click="${this.resetConfig}">Reset</button>
-</div>
-            <textarea id="config_field" rows="20" cols="50" ></textarea>
-            <div>
-                <span id="yaml_error" style="color: red;"></span>
+        <div id="config" class="card">
+          <form @submit="${this.saveConfig}">
+            <h3>Keypad Configuration</h3>
+            <label for="config_field">Changes are saved in this browser only</label>
+            <textarea id="config_field" rows="16" wrap="off" autocapitalize="none" autocomplete="off" spellcheck="false" .value="${this.configText}"></textarea>
+            ${this.configError ? html`<p class="card_error" role="alert">${this.configError}</p>` : nothing}
+            <div class="card_buttons">
+              <button type="submit" class="primary">Save</button>
+              <button type="button" @click="${this.closeConfig}">Cancel</button>
+              <button type="button" class="danger" @click="${this.resetConfig}">Reset to default</button>
             </div>
-        </div>
-
-       </div>
-
-        `;
+          </form>
+        </div>`;
     }
 
-    saveConfig() {
-
-       if (confirm("Save this configuration?" ) == false) 
-            return;
-        const content = this.shadowRoot.getElementById("config_field").value;
-        const err = this.shadowRoot.getElementById("yaml_error");
-
+    saveConfig(e: Event) {
+        e.preventDefault();
+        let config;
         try {
-            saveConfig(yaml.load(content));
-            location.reload();
-        } catch (e) {
-            err.innerText=e;
-            console.log(e);
+            config = yaml.load(this.renderRoot.querySelector("#config_field").value);
+            // An empty one is allowed. It goes back to the default.
+            if (config != null && (typeof config !== "object" || Array.isArray(config)))
+                throw new Error("The configuration must be a list of \"name: value\" lines");
+        } catch (err) {
+            this.configError = err.message;
+            return;
         }
-
+        this.configError = "";
+        if (!confirm("Save this configuration?")) return;
+        saveConfig(config);
+        location.reload();
     }
-
 
   renderConnectionLost() {
     if (this.connected) return nothing;
@@ -555,16 +545,16 @@ toggleLoginForm() {
  renderLogin() {
 
       return html`
-        <div id="login">
+        <div id="login" class="card">
           <form @submit="${login}">
             <h3>Alarm Panel Login</h3>
-            ${this.loginFailed ? html`<p id="login_error" role="alert">Wrong username or password</p>` : nothing}
+            ${this.loginFailed ? html`<p id="login_error" class="card_error" role="alert">Wrong username or password</p>` : nothing}
             <label for="username">Username</label>
             <input id="username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
             <label for="password">Password</label>
             <input id="password" type="password">
             <label class="login_stay"><input id="stay_logged_in" type="checkbox" ?checked="${staysLoggedIn()}"> Stay logged in</label>
-            <button type="submit">Log in</button>
+            <button type="submit" class="primary">Log in</button>
           </form>
         </div>`;
   }
@@ -586,7 +576,7 @@ toggleLoginForm() {
 
         }
 
-        #login form {
+        .card form {
           display: flex;
           flex-direction: column;
           max-width: 340px;
@@ -594,15 +584,18 @@ toggleLoginForm() {
           padding: 24px;
           text-align: left;
         }
-        #login h3 {
+        #config form {
+          max-width: 700px;
+        }
+        .card h3 {
           margin: 0 0 8px;
           text-align: center;
         }
-        #login label {
+        .card label {
           margin: 12px 0 4px;
           font-size: 14px;
         }
-        #login .login_stay {
+        .card .login_stay {
           display: flex;
           align-items: center;
           gap: 8px;
@@ -623,24 +616,57 @@ toggleLoginForm() {
           height: 18px;
           margin: 0;
         }
-        #login button {
+        #config_field {
+          width: 100%;
+          padding: 12px;
+          font-family: ui-monospace, monospace;
+          font-size: 14px;
+          line-height: 1.4;
+          resize: vertical;
+          border: 1px solid rgba(127, 127, 127, 0.5);
+          border-radius: 8px;
+        }
+        @media (max-width: 1024px) {
+          #config_field {
+            font-size: 16px;
+          }
+        }
+        /* YAML errors point at a character in the line above */
+        #config .card_error {
+          text-align: left;
+          font-family: ui-monospace, monospace;
+        }
+        .card_buttons {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          margin-top: 16px;
+        }
+        .card button {
           height: 44px;
           margin: 0;
+          padding: 0 16px;
           font-size: 15px;
           letter-spacing: normal;
           text-transform: none;
-          color: white;
-          background-color: #0277bd;
           border-radius: 8px;
         }
-        #login button:hover {
+        .card .primary {
+          color: white;
+          background-color: #0277bd;
+        }
+        .card .primary:hover {
           background-color: #01579b;
         }
-        #login button:disabled {
+        .card .danger {
+          margin-left: auto;
+          color: #e53935;
+        }
+        .card button:disabled {
           opacity: 0.6;
           cursor: default;
         }
-        #login_error {
+        .card_error {
           margin: 8px 0 0;
           padding: 8px 12px;
           font-size: 14px;
@@ -648,6 +674,8 @@ toggleLoginForm() {
           border: 1px solid #d32f2f;
           border-radius: 8px;
           background-color: rgba(211, 47, 47, 0.15);
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
         }
         .toolbar {
           display: flex;
