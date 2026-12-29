@@ -2,20 +2,18 @@ import { css } from "lit";
 
 export default css`
   .tab-header {
-    display: inline-flex;
-    max-width:90%;
-    font-weight: 400;
-    padding-inline: 1.5em;
-    padding-top: 0.5em;
-    padding-bottom: 0.5em;
+    display: flex;
     align-items: center;
-    border-radius: 12px 12px 0px 0px;
-    background-color: rgba(127, 127, 127, 0.3);
-    margin-top: 1em;
+    justify-content: space-between;
+    min-height: 32px;
+    margin: 20px 4px 8px;
+    font-weight: 600;
     user-select: none;
   }
   .tab-container {
-    border: 2px solid rgba(127, 127, 127, 0.3);
-    border-radius: 0px 12px 12px 12px;
+    overflow: hidden;
+    border: 1px solid rgba(127, 127, 127, 0.25);
+    border-radius: 12px;
+    background-color: rgba(127, 127, 127, 0.05);
   }
 `;

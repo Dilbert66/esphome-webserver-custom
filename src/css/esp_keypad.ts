@@ -16,7 +16,8 @@ export default css`
 
 :host {
 position: relative;
-
+width: 100%;
+justify-content: center;
 }
 
 

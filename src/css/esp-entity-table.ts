@@ -4,92 +4,112 @@ export default css`
   :host {
     position: relative;
   }
-  select {
-    background-color: inherit;
-    color: inherit;
-    width: 100%;
-    border-radius: 4px;
-  }
-  option {
-    color: currentColor;
-    background-color: var(--primary-color, currentColor);
-  }
-  input[type="range"],
-  input[type="text"] {
-    width: calc(100% - 3rem);
-    height: 0.75rem;
-  }
-  .range {
-    text-align: center;
+  .abutton {
+    min-width: 44px;
+    height: 36px;
+    margin: 0;
+    padding: 0 12px;
+    font-size: 14px;
+    letter-spacing: normal;
+    text-transform: none;
+    border: 1px solid rgba(127, 127, 127, 0.4);
+    border-radius: 8px;
   }
   .entity-row {
     display: flex;
     align-items: center;
-    flex-direction: row;
-    transition: all 0.3s ease-out 0s;
-    min-height: 40px;
+    column-gap: 12px;
+    min-height: 44px;
+    padding: 4px 12px;
+    box-sizing: border-box;
     position: relative;
+    transition: all 0.3s ease-out 0s;
+  }
+  .entity-row + .entity-row {
+    border-top: 1px solid rgba(127, 127, 127, 0.15);
   }
   .entity-row.expanded {
     min-height: 240px;
   }
-  .entity-row:nth-child(2n) {
-    background-color: rgba(90, 90, 90, 0.1);
-  }
   .entity-row iconify-icon {
     vertical-align: middle;
   }
-  .entity-row > :nth-child(1) {
-    flex: 0 0 40px;
+  .icon {
+    flex: 0 0 24px;
     color: #44739e;
-    line-height: 40px;
-    text-align: center;
   }
-  .entity-row > :nth-child(2) {
-    flex: 1 1 40%;
-    margin-left: 16px;
-    margin-right: 8px;
-    text-wrap: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-width: 150px;
+  .name {
+    flex: 1 1 35%;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
-  .entity-row > :nth-child(3) {
-    flex: 1 1 50%;
-    margin-right: 8px;
-    margin-left: 20px;
-    text-align: right;
+  .control {
+    flex: 0 1 auto;
+    max-width: 70%;
+    min-width: 0;
     display: flex;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    text-align: right;
+    overflow-wrap: anywhere;
   }
-  .entity-row > :nth-child(3) > :only-child {
-    margin-left: auto;
+  .control.wide {
+    flex: 1 1 55%;
+  }
+  /* The slider shows its value above it */
+  esp-range-slider {
+    margin-top: 8px;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  .range {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .range label {
+    font-size: 14px;
+    opacity: 0.7;
   }
   .binary_sensor_off {
     color: rgba(127, 127, 127, 0.7);
   }
-  .singlebutton-row button {
-    margin: auto;
+  .singlebutton-row {
     display: flex;
+    justify-content: center;
+    margin-top: 12px;
   }
-  .climate-wrap{
+  .climate-wrap {
     width: 100%;
-    margin: 10px 0 10px 0;
-  }
-  .climate-row {
-    width: 100%;
-    display: inline-flex;
-    flex-wrap: wrap;
     text-align: left;
   }
-  .climate-row > select{
-    width: 50%;
+  .climate-row {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
   }
-  .climate-row > label{
-    align-content: center;
-    width: 150px;
+  .climate-row > label {
+    flex: 0 0 100px;
   }
-    
+  /* On a phone, the wide controls get a line of their own */
+  @media (max-width: 600px) {
+    .entity-row.wide {
+      flex-wrap: wrap;
+      row-gap: 4px;
+      padding-bottom: 10px;
+    }
+    .entity-row.wide .name {
+      flex: 1 1 60%;
+      padding-top: 6px;
+    }
+    .entity-row.wide .control {
+      flex: 1 0 100%;
+      max-width: none;
+    }
+  }
+
   input[type="color"]::-webkit-color-swatch-wrapper {
     padding: 0 !important;
   }

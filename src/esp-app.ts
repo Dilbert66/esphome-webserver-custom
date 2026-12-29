@@ -35,7 +35,6 @@ interface Config {
 
 var partitions:Number=0;
 var numbers=[];
-var f;
 
 function getRelativeTime(diff: number) {
   const mark = Math.sign(diff);
@@ -82,6 +81,10 @@ export default class EspApp extends LitElement {
   @state() configOpen: boolean = false;
   @state() configText: string = "";
   @state() configError: string = "";
+  @state() otaFile: File | null = null;
+  @state() otaStatus: string = "";
+  @state() otaBusy: boolean = false;
+  @state() otaFailed: boolean = false;
   @query("#beat")
   beat!: HTMLSpanElement;
 
@@ -185,8 +188,7 @@ export default class EspApp extends LitElement {
       if (isJson(data)) 
         data = JSON.parse(data); 
       if (data['iv'] != null) data=decrypt(data);
-       this.renderRoot.querySelector('#el3').innerText=data;
-       this.requestUpdate();
+       this.otaStatus = data;
        if (data=="OTA completed") 
             setTimeout(function(){location.reload();},5000);
     });  
@@ -247,65 +249,61 @@ export default class EspApp extends LitElement {
     return `${getRelativeTime(-this.ping | 0)}`;
   }
 //start
-selectfile(ev: any) {
-      f = ev.target.files[0];
-      if (!f) return;
-      this.renderRoot.querySelector('#el4').innerText = f.name;
-      this.renderRoot.querySelector('#el5').removeAttribute('disabled');
-      this.renderRoot.querySelector('#el3').innerText = ' ';
-    };
-
-openselect(ev: any){
-this.renderRoot.querySelector('#el1').click();
-}
-
-
-//this.renderRoot.querySelector('#showlogin').innerText
-  renderOta() {
-    if (this.config.ota) {
-     return html`<div class="tab-header">OTA Update</div>
-<div class="tab-container">
-        <input type="file" @change="${this.selectfile}" id="el1" style="display: none"/> 
-        <button class="btn" id="el2" @click="${this.openselect}">choose file...</button>
-        <span> Selected file:</span> <span id="el4"></span> <br/>
-        <button class="btn" id="el5" @click="${this.upload}"  disabled>upload file</button>
-        <div id="el3" style="margin-top: 1em;"></div>
-</div>
-`;
-
-    }
+  selectFile(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    if (!input.files?.length) return;
+    this.otaFile = input.files[0];
+    this.otaStatus = "";
+    this.otaFailed = false;
+    input.value = ""; // so that the same file can be chosen again
   }
 
-upload(ev: any) {
-const controller = new AbortController();
-const signal = controller.signal;
+  renderOta() {
+    if (!this.config.ota) return nothing;
+    // The device sends "OTA in progress: 1024 bytes written of 4096"
+    const progress = this.otaBusy && this.otaStatus.match(/(\d+) bytes written of (\d+)/);
+    return html`
+      <div class="tab-header">Firmware Update</div>
+      <div class="tab-container">
+        <div id="ota" class="card">
+          <input type="file" id="ota_file" class="hide" @change="${this.selectFile}">
+          <div class="ota_name">${this.otaFile ? this.otaFile.name : "No file chosen"}</div>
+          <div class="card_buttons">
+            <button class="outlined" ?disabled="${this.otaBusy}"
+              @click="${() => this.renderRoot.querySelector("#ota_file").click()}">Choose file</button>
+            <button class="primary" ?disabled="${this.otaBusy || !this.otaFile}" @click="${this.upload}">Upload</button>
+          </div>
+          ${progress ? html`<progress max="${progress[2]}" value="${progress[1]}"></progress>` : nothing}
+          ${this.otaStatus
+            ? html`<p class="${this.otaFailed ? "card_error" : "ota_status"}" role="status">${this.otaStatus}</p>`
+            : nothing}
+        </div>
+      </div>
+    `;
+  }
 
-      var r = new FileReader();
-      r.readAsArrayBuffer(f);
-      r.onload = function() {
-        ev.target.value = '';
-        ev.target.renderRoot.querySelector('#el3').innerText = 'Uploading...';
-        fetch('/update', {
-          method: 'POST',
-          //signal: signal,
-            body: r.result,
-            headers: {
-                'x-filename':f.name,
-                'x-filesize':f.size,
-            },
-        }).then(function(res) {
-            if (!res.ok) {
-            console.log(res);
-                ev.target.renderRoot.querySelector('#el3').innerText = 'OTA upload error: '+res.statusText;
-                 throw 'OTA upload error: ' +res.statusText;
-                controller.abort();
-            }  else {
-                ev.target.renderRoot.querySelector('#el3').innerText = 'Uploaded ' + r.result.byteLength + ' bytes';
-            }
-             ev.target.renderRoot.querySelector('#el5').setAttribute('disabled','');
-        }).catch((error)=>console.log(error));
-      };
-    };
+  async upload() {
+    const file = this.otaFile;
+    this.otaBusy = true;
+    this.otaFailed = false;
+    this.otaStatus = "Uploading...";
+    try {
+      const res = await fetch("/update", {
+        method: "POST",
+        body: await file.arrayBuffer(),
+        headers: { "x-filename": file.name, "x-filesize": String(file.size) },
+      });
+      if (!res.ok) throw new Error(res.statusText || `HTTP ${res.status}`);
+      this.otaStatus = `Uploaded ${file.size} bytes. The device restarts now.`;
+      this.otaFile = null;
+    } catch (error) {
+      console.log(error);
+      this.otaFailed = true;
+      // Keep the reason, if the device has sent one
+      if (!/failed/i.test(this.otaStatus)) this.otaStatus = `Update failed: ${error.message}`;
+    }
+    this.otaBusy = false;
+  }
 //end
 
   renderLog() {
@@ -372,7 +370,7 @@ const signal = controller.signal;
 
         </div>
 
-      <main class="flex-grid-half" @toggle-layout="${this._handleLayoutToggle}">
+      <main class="flex-grid-half ${this.config.cid && this.config.log ? "" : "no_log"}" @toggle-layout="${this._handleLayoutToggle}">
         <section
           id="col_entities"
           class="col"          
@@ -657,6 +655,23 @@ toggleLoginForm() {
         }
         .card .primary:hover {
           background-color: #01579b;
+        }
+        .card .outlined {
+          border: 1px solid rgba(127, 127, 127, 0.4);
+        }
+        #ota {
+          padding: 16px;
+        }
+        .ota_name {
+          overflow-wrap: anywhere;
+        }
+        .ota_status {
+          margin: 12px 0 0;
+          font-size: 14px;
+        }
+        #ota progress {
+          width: 100%;
+          margin-top: 16px;
         }
         .card .danger {
           margin-left: auto;

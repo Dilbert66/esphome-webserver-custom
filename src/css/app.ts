@@ -5,6 +5,10 @@ export default css`
     display: grid;
     grid-template-columns: 700px 2fr;
   }
+  .flex-grid-half.no_log {
+    grid-template-columns: minmax(0, 800px);
+    justify-content: center;
+  }
   .flex-grid-half.expanded_entity,
   .flex-grid-half.expanded_logs {
     grid-template-columns: 1fr;

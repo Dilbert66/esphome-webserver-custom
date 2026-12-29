@@ -1,5 +1,7 @@
 import { html, css, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import cssButton from "./css/button";
+import cssReset from "./css/reset";
 import cssTab from "./css/tab";
 import {isJson,encrypt,decrypt} from "./esp-crypt";
 
@@ -16,6 +18,7 @@ export class DebugLog extends LitElement {
   @property({ type: Number }) rows = 10;
   @property({ type: String }) scheme = "";
   @state() logs: recordConfig[] = [];
+  @state() paused: boolean = false;
 
   constructor() {
     super();
@@ -63,7 +66,10 @@ export class DebugLog extends LitElement {
         class="tab-header"
         @dblclick="${this._handleTabHeaderDblClick}"
       >
-        Debug Log
+        ${this.paused ? "Debug Log (paused)" : "Debug Log"}
+        <button @click="${this._handleClick}" @dblclick="${(e: Event) => e.stopPropagation()}">
+          ${this.paused ? "Resume" : "Pause"}
+        </button>
       </div>
       <div class="tab-container">
         <div class="logs" color-scheme="${this.scheme}">
@@ -73,16 +79,16 @@ export class DebugLog extends LitElement {
             <div>Tag</div>
             <div>Message</div>
           </div>
-          <div class="tbody"         @click="${this._handleClick}">
+          <div class="tbody" @click="${this._handleClick}">
             ${this.logs.map(
               (log: recordConfig) =>
                 html`
               <div class="trow ${log.type}">
                 <div>${log.when}</div>
                 <div>${log.level}</div>
-                <div>${log.tag}</div>
+                <div title="${log.tag}">${log.tag}</div>
                 <div>${log.detail}</div>
-              </td>
+              </div>
             `
             )}
           </div>
@@ -100,78 +106,59 @@ export class DebugLog extends LitElement {
   }
 
   _handleClick(e: Event) {
-//    const doubleClickEvent = new CustomEvent('log-tab-header-double-clicked', {
-//      bubbles: true,
-//      composed: true,
-//    });
-//    e.target?.dispatchEvent(doubleClickEvent);
-      if (this.paused) 
-        this.paused=false;
-      else
-        this.paused=true;
+    // Selecting text to copy it isn't a click
+    if (e.currentTarget.classList.contains("tbody") && String(window.getSelection())) return;
+    this.paused = !this.paused;
   }
 
   static get styles() {
     return [
+      cssReset,
+      cssButton,
       cssTab,
       css`
-        .thead,
-        .tbody .trow:nth-child(2n) {
-          background-color: rgba(127, 127, 127, 0.05);
+        .tab-header button {
+          margin: 0;
         }
-        .tbody {
-
-        }
-        .trow div {
-          font-family: monospace;
-          width: 100%;
-          line-height: 1.2rem;
+        .logs {
+          padding: 8px 12px;
+          font-size: 13px;
+          line-height: 1.4;
         }
         .trow {
           display: flex;
+          gap: 8px;
+          padding: 3px 0;
+          font-family: ui-monospace, monospace;
         }
         .thead {
-          line-height: 1rem;
+          font-weight: bold;
         }
-        .thead .trow {
-          text-align: left;
-          padding: 0.25rem 0.5rem;
+        .tbody .trow {
+          border-top: 1px solid rgba(127, 127, 127, 0.15);
         }
-        .trow {
-          display: flex;
-        }
-        .trow > div {
-          align-self: flex-start;
-          padding-right: 0.25em;
-          flex: 2 0;
-          min-width: 70px;
-
+        .trow > div:nth-child(1) {
+          flex: 0 0 64px;
         }
         .trow > div:nth-child(2) {
-          flex: 1 0;          
-          overflow: hidden;
-          text-overflow: ellipsis;
-          max-width: 40px;
+          flex: 0 0 40px;
         }
         .trow > div:nth-child(3) {
-          flex: 3 0;
+          flex: 0 0 130px;
           overflow: hidden;
           text-overflow: ellipsis;
+          white-space: nowrap;
         }
         .trow > div:last-child {
-          flex: 15 0;
-          padding-right: 0em;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-        pre {
-          margin: 0;
+          flex: 1;
+          min-width: 0;
+          overflow-wrap: anywhere;
         }
         .v {
           color: #888888;
         }
         .d {
-          color: #00dddd;
+          color: #00aaaa;
         }
         .c {
           color: magenta;
@@ -183,31 +170,44 @@ export class DebugLog extends LitElement {
           color: yellow;
         }
         .e {
-          color: red;
+          color: #ff5252;
           font-weight: bold;
         }
-        .logs[color-scheme="light"] {
-          font-weight: bold;
+        .logs[color-scheme="light"] .v {
+          color: #666666;
+        }
+        .logs[color-scheme="light"] .d {
+          color: #00767a;
+        }
+        .logs[color-scheme="light"] .c {
+          color: #a000a0;
+        }
+        .logs[color-scheme="light"] .i {
+          color: #1b7a1b;
         }
         .logs[color-scheme="light"] .w {
-          color: #cccc00;
+          color: #8a6100;
         }
-        .logs[color-scheme="dark"] .d {
-          color: #00aaaa;
+        .logs[color-scheme="light"] .e {
+          color: #c62828;
         }
-        .logs {
-          overflow-x: auto;
-          border-radius: 12px;
-          border-width: 1px;
-          border-style: solid;
-          border-color: rgba(127, 127, 127, 0.12);
-          transition: all 0.3s ease-out 0s;
-          font-size: 14px;
-          padding: 16px;
-        }
-        @media (max-width: 1024px) {
-          .trow > div:nth-child(2) {
-            display: none !important;
+        /* On a phone, the message gets a line of its own */
+        @media (max-width: 600px) {
+          .thead {
+            display: none;
+          }
+          .tbody .trow:first-child {
+            border-top: none;
+          }
+          .trow {
+            flex-wrap: wrap;
+            row-gap: 0;
+          }
+          .trow > div:nth-child(3) {
+            flex: 1;
+          }
+          .trow > div:last-child {
+            flex: 1 0 100%;
           }
         }
       `,

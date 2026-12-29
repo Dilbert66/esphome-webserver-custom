@@ -255,6 +255,11 @@ export class EntityTable extends LitElement implements RestAction {
     
   }
 
+  /// Whether the control of this entity needs the space of a slider or a text box.
+  isWide(entity: entityConfig): boolean {
+    return ["climate", "datetime", "fan", "light", "number", "select", "text"].includes(entity.domain);
+  }
+
   hasAction(entity: entityConfig): boolean {
     return `render_${entity.domain}` in this._actionRenderer;
   }
@@ -358,20 +363,22 @@ export class EntityTable extends LitElement implements RestAction {
               ${group.value.map(
                 (component, idx) => html`
                   <div
-                    class="entity-row"
+                    class="entity-row ${this.isWide(component) ? "wide" : ""}"
                     .domain="${component.domain}"
                     @click="${this._handleEntityRowClick}"
                   >
-                    <div>
-                      ${component.icon
-                        ? html`<iconify-icon
-                            icon="${component.icon}"
-                            height="24px"
-                          ></iconify-icon>`
-                        : nothing}
-                    </div>
-                    <div>${component.name}</div>
-                    <div>
+                    ${group.value.some((x) => x.icon)
+                      ? html`<div class="icon">
+                          ${component.icon
+                            ? html`<iconify-icon
+                                icon="${component.icon}"
+                                height="24px"
+                              ></iconify-icon>`
+                            : nothing}
+                        </div>`
+                      : nothing}
+                    <div class="name">${component.name}</div>
+                    <div class="control ${this.isWide(component) ? "wide" : ""}">
                       ${this.has_controls && component.has_action
                         ? this.control(component)
                         : html`<div>${component.state}</div>`}
@@ -646,19 +653,16 @@ class ActionRenderer {
   render_switch() {
     if (!this.entity) return;
     if (this.entity.assumed_state)
-      return html`${this._actionButton(this.entity, "❌", "turn_off")}
-      ${this._actionButton(this.entity, "✔️", "turn_on")}`;
+      return html`${this._actionButton(this.entity, "Off", "turn_off")}
+      ${this._actionButton(this.entity, "On", "turn_on")}`;
     else return this._switch(this.entity);
   }
 
   render_fan() {
     if (!this.entity) return;
-    return [
-      this.entity.speed,
-      " ",
-      this.entity.speed_level,
-      this._switch(this.entity),
-      this.entity.speed_count
+    return html`
+      ${this.entity.speed}
+      ${this.entity.speed_count
         ? this._range(
             this.entity,
             `turn_${this.entity.state.toLowerCase()}`,
@@ -668,60 +672,58 @@ class ActionRenderer {
             this.entity.speed_count,
             1
           )
-        : "",
-    ];
+        : this.entity.speed_level}
+      ${this._switch(this.entity)}
+    `;
   }
 
   render_light() {
     if (!this.entity) return;
-    return [
-      html`<div class="entity" style="
-      width: 100%;">
-        ${this._switch(this.entity)}
-        ${this.entity.brightness
-          ? this._range(
-              this.entity,
-              "turn_on",
-              "brightness",
-              this.entity.brightness,
-              0,
-              255,
-              1
-            )
-          : ""}
-        ${this.entity.color_mode === "rgb" || this.entity.color_mode === "rgbw"
-          ? this._colorpicker(this.entity, "turn_on", this.entity?.color)
-          : ""}
-        ${this.entity.effects?.filter((v) => v != "None").length
-          ? this._select(
-              this.entity,
-              "turn_on",
-              "effect",
-              this.entity.effects || [],
-              this.entity.effect
-            )
-          : ""}
-      </div> `,
-    ];
+    return html`
+      ${this.entity.brightness
+        ? this._range(
+            this.entity,
+            "turn_on",
+            "brightness",
+            this.entity.brightness,
+            0,
+            255,
+            1
+          )
+        : ""}
+      ${this.entity.color_mode === "rgb" || this.entity.color_mode === "rgbw"
+        ? this._colorpicker(this.entity, "turn_on", this.entity?.color)
+        : ""}
+      ${this.entity.effects?.filter((v) => v != "None").length
+        ? this._select(
+            this.entity,
+            "turn_on",
+            "effect",
+            this.entity.effects || [],
+            this.entity.effect
+          )
+        : ""}
+      ${this._switch(this.entity)}
+    `;
   }
 
   render_lock() {
     if (!this.entity) return;
-    return html`${this._actionButton(this.entity, "🔐", "lock")}
-    ${this._actionButton(this.entity, "🔓", "unlock")}
-    ${this._actionButton(this.entity, "↑", "open")} `;
+    return html`${this._actionButton(this.entity, "Lock", "lock")}
+    ${this._actionButton(this.entity, "Unlock", "unlock")}
+    ${this._actionButton(this.entity, "Open", "open")} `;
   }
 
   render_cover() {
     if (!this.entity) return;
-    return html`${this._actionButton(this.entity, "↑", "open")}
-    ${this._actionButton(this.entity, "☐", "stop")}
-    ${this._actionButton(this.entity, "↓", "close")}`;
+    return html`${this._actionButton(this.entity, "Open", "open")}
+    ${this._actionButton(this.entity, "Stop", "stop")}
+    ${this._actionButton(this.entity, "Close", "close")}`;
   }
 
   render_button() {
     if (!this.entity) return;
-    return html`${this._actionButton(this.entity, "PRESS", "press")}`;
+    return html`${this._actionButton(this.entity, "Press", "press")}`;
   }
 
   render_select() {
@@ -767,8 +769,8 @@ class ActionRenderer {
   render_climate() {
     if (!this.entity) return;
     let target_temp_slider, target_temp_label, target_temp;
-    let current_temp = html`<div class="climate-row" style="padding-bottom: 10px";>
-                              <label>Current:&nbsp;${this.entity.current_temperature} °C</label>
+    let current_temp = html`<div class="climate-row">
+                              <label>Current</label>${this.entity.current_temperature} °C
                             </div>`;
     
     if (
@@ -777,7 +779,7 @@ class ActionRenderer {
     ) {
       target_temp = html`
         <div class="climate-row">
-          <label>Target Low:&nbsp;</label>
+          <label>Target low</label>
           ${this._range(
             this.entity,
             "set",
@@ -789,7 +791,7 @@ class ActionRenderer {
           )}
         </div>
         <div class="climate-row">
-          <label>Target High:&nbsp;</label>
+          <label>Target high</label>
           ${this._range(
             this.entity,
             "set",
@@ -803,7 +805,7 @@ class ActionRenderer {
     } else {
       target_temp = html`
         <div class="climate-row">
-          <label>Target:&nbsp;</label>
+          <label>Target</label>
           ${this._range(
             this.entity,
             "set",
@@ -819,7 +821,7 @@ class ActionRenderer {
     if ((this.entity.modes ? this.entity.modes.length : 0) > 0) {
       modes = html`
         <div class="climate-row">
-          <label>Mode:&nbsp;</label>
+          <label>Mode</label>
           ${this._select(
             this.entity,
             "set",
