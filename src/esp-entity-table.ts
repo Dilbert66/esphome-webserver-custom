@@ -7,6 +7,7 @@ import cssEntityTable from "./css/esp-entity-table";
 import cssTab from "./css/tab";
 import "./esp-entity-chart";
 import "iconify-icon";
+import "./icons";
 import {isJson,encrypt,decrypt} from "./esp-crypt";
 
 interface entityConfig {
