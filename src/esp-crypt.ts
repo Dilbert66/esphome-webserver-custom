@@ -5,10 +5,31 @@ import { CBC,Pkcs7} from 'crypto-es/lib/cipher-core.js';
 import {HMAC} from 'crypto-es/lib/hmac.js';
 import {SHA256Algo} from 'crypto-es/lib/sha256.js';
 import {SHA256} from 'crypto-es/lib/sha256.js';
+import { PBKDF2 } from 'crypto-es/lib/pbkdf2.js';
 
 const KEYSIZE=32
 
 const salt:string="77992288"; //not really unique. Just using it to expand the key. Same value preset on web server.
+                              //Only for devices that don't send a "login" event.
+
+// web_keypad looks for this text in the page, to know that it can use this method.
+const LOGIN_METHOD="pbkdf2-sha256";
+let loginSettings = null;
+
+/// Handles the "login" event, which tells how the device made its keys.
+export function setLoginSettings(settings) {
+    loginSettings = settings;
+}
+
+/// The value that both keys are made from.
+function loginSecret(username, password) {
+    if (loginSettings?.method === LOGIN_METHOD) {
+        // Slow on purpose, to make guessing the password slow too
+        return PBKDF2(password, loginSettings.salt + username, {
+            keySize: 8, iterations: loginSettings.rounds, hasher: SHA256Algo });
+    }
+    return username + salt + password;
+}
 
 export interface cryptvars {
     aeskey?:any;
@@ -100,12 +121,17 @@ export function isJson(str) {
        location.reload();
   }
   
- export function login() {
+ export async function login(e) {
        const username = this.shadowRoot.querySelector("#username").value;
        const password = this.shadowRoot.querySelector("#password").value;
 
-       var key=username + salt + password;
-       
+       // Calculating the keys takes a few seconds on a phone. Show that first.
+       e.target.disabled = true;
+       e.target.innerText = "Logging in...";
+       await new Promise((resolve) => setTimeout(resolve, 50));
+
+       const key = loginSecret(username, password);
+
        var aesHasher = HMAC.create(SHA256Algo,key);
        var aeskey=aesHasher.finalize("aeskey"); 
        

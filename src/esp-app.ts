@@ -15,7 +15,7 @@ import * as yaml from "js-yaml"
 
 
 
-import {encrypt,decrypt,isJson,initcrypt,cryptconf,login,logout} from "./esp-crypt";
+import {encrypt,decrypt,isJson,initcrypt,cryptconf,login,logout,setLoginSettings} from "./esp-crypt";
 import { currentConfig, saveConfig, resetConfig } from "./keypad-config";
 
 window.source = new EventSource(getBasePath() + "/events");
@@ -154,6 +154,7 @@ export default class EspApp extends LitElement {
     //this.scheme = this.schemeDefault();
     this.scheme=localStorage.getItem("scheme")===null?this.schemeDefault():localStorage.getItem("scheme");
 
+    window.source.addEventListener("login", (e: MessageEvent) => setLoginSettings(JSON.parse(e.data)));
     window.source.addEventListener("ping", (e: MessageEvent) => {
       if (e.data?.length) {
 //start
