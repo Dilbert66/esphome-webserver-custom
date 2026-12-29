@@ -3,23 +3,39 @@ const PERIOD_MS = 1540;
 const BEEP_SPACING = 0.19; // seconds
 const BEEP_LENGTH = 0.12;
 const FREQUENCY = 1015;
+const MAX_BEEPS = 8; // as many as fit in a period
 
 let context: AudioContext | undefined;
 let output: GainNode | undefined;
 let timer: number | undefined;
 let playing = 0;
+let playedOnceAt = -PERIOD_MS;
 
 // The number of beeps of each keypad. They share one sound, as the panel often beeps on all partitions at once.
-const requests = new Map<object, { count: number; volume: number }>();
+const requests = new Map<object, { count: number; volume: number; done: boolean }>();
+
+function loudest() {
+  let result = { count: 0, volume: 0, done: false };
+  for (const request of requests.values()) if (!request.done && request.count > result.count) result = request;
+  return result;
+}
 
 function play() {
+  const { count, volume } = loudest();
+  playing = count;
+  if (!count) {
+    clearInterval(timer);
+    timer = undefined;
+    return;
+  }
   // The browser blocks sound until the page is used: try again on the next turn
   if (context!.state !== "running") {
     context!.resume().catch(() => {});
     return;
   }
+  output!.gain.value = Math.min(Math.max(volume, 0), 100) / 100;
   const start = context!.currentTime + 0.02;
-  for (let i = 0; i < Math.min(playing, 3); i++) {
+  for (let i = 0; i < Math.min(count, MAX_BEEPS); i++) {
     const at = start + i * BEEP_SPACING;
     const tone = context!.createOscillator();
     const envelope = context!.createGain(); // fades in and out, to avoid clicks
@@ -33,36 +49,32 @@ function play() {
     tone.stop(at + BEEP_LENGTH);
   }
   // 1 and 2 beeps go on until the panel stops them, more are played once
-  if (playing > 2) stop();
-}
-
-function stop() {
-  clearInterval(timer);
-  timer = undefined;
+  if (count > 2) {
+    playedOnceAt = performance.now();
+    for (const request of requests.values()) if (request.count > 2) request.done = true;
+  }
 }
 
 /// Plays the beeps of a keypad. `volume` is 0 to 100. A count of 0 stops them.
 export function setBeeps(keypad: object, count: number, volume: number) {
-  if (count > 0) requests.set(keypad, { count, volume });
-  else requests.delete(keypad);
+  const request = requests.get(keypad);
+  if (!(count > 0)) requests.delete(keypad);
+  else if (request?.count === count) request.volume = volume;
+  // Another keypad may just have played the same beeps
+  else requests.set(keypad, { count, volume, done: count > 2 && performance.now() - playedOnceAt < PERIOD_MS });
 
-  let loudest = { count: 0, volume: 0 };
-  for (const request of requests.values()) if (request.count > loudest.count) loudest = request;
-  if (loudest.count > 0) {
-    if (!context) {
-      context = new AudioContext();
-      output = context.createGain();
-      output.connect(context.destination);
-      // Phones only allow sound to start in a tap
-      for (const type of ["pointerup", "keydown"])
-        document.addEventListener(type, () => context!.state !== "running" && context!.resume().catch(() => {}));
-    }
-    output!.gain.value = Math.min(Math.max(loudest.volume, 0), 100) / 100;
+  const next = loudest().count;
+  if (next && !context) {
+    context = new AudioContext();
+    output = context.createGain();
+    output.connect(context.destination);
+    // Phones only allow sound to start in a tap
+    for (const type of ["pointerup", "keydown"])
+      document.addEventListener(type, () => context!.state !== "running" && context!.resume().catch(() => {}), true);
   }
-  if (loudest.count === playing) return;
-  playing = loudest.count;
-  stop();
-  if (!playing) return;
-  timer = window.setInterval(play, PERIOD_MS);
+  // Fewer beeps wait for their turn, so that they don't mix with the ones that are playing
+  if (timer !== undefined && next && next <= playing) return;
+  clearInterval(timer);
+  timer = next ? window.setInterval(play, PERIOD_MS) : undefined;
   play();
 }
