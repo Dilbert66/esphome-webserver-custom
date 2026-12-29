@@ -201,8 +201,10 @@ export default class EspApp extends LitElement {
       this.connected = false;
       this.requestUpdate();
     });
+    // The device sends a ping every 10 seconds. Allow for a late one.
     setInterval(() => {
-      this.connected = !!this.ping && Date.now() - this.lastUpdate < 15000;
+      this.connected = !!this.ping && window.source.readyState === EventSource.OPEN &&
+        Date.now() - this.lastUpdate < 25000;
     }, 5000);
     document.addEventListener('entity-tab-header-double-clicked', (e) => {
       const mainElement = this.shadowRoot?.querySelector('main.flex-grid-half');
@@ -331,32 +333,36 @@ const signal = controller.signal;
   render() {
     return html`
       <header>
-        ${this.renderCryptState()}  </br> 
-        </a>
-        <iconify-icon
-          .icon="${!!this.connected ? "mdi:circle" : "mdi:circle-off-outline"}"
-          .title="${this.uptime()}"
-          class="top-icon ${!!this.connected ? "connected" : ""}"
-          id="beat"
-        ></iconify-icon>
-        <a
-          href="#"
-          id="scheme"
-          @click="${() => {
-            this.scheme = this.scheme !== "dark" ? "dark" : "light";
-          }}"
-        >
+        <div class="toolbar">
+          <span id="cryptstate">${this.config.crypt ? "🔐" : "🔓"}</span>
+          ${this.renderConfigButton()}
+          ${this.renderLoginButton()}
+          <a
+            href="#"
+            id="scheme"
+            @click="${() => {
+              this.scheme = this.scheme !== "dark" ? "dark" : "light";
+            }}"
+          >
+            <iconify-icon
+              icon="mdi:theme-light-dark"
+              class="top-icon"
+            ></iconify-icon>
+          </a>
           <iconify-icon
-            icon="mdi:theme-light-dark"
-            class="top-icon"
+            .icon="${!!this.connected ? "mdi:circle" : "mdi:circle-off-outline"}"
+            .title="${this.uptime()}"
+            class="top-icon ${!!this.connected ? "connected" : ""}"
+            id="beat"
           ></iconify-icon>
-        </a>
+        </div>
 
         ${this.renderTitle()}
 ${this.renderConfig()}
       </header>
 
       ${this.renderLogin()}
+      ${this.renderConnectionLost()}
 
       <div class="keypad_row">
       ${this.renderKeypads()}
@@ -434,10 +440,19 @@ toggleLoginForm() {
 }
 
 
+  confirmLogout() {
+      if (confirm("Log out?")) logout();
+  }
+
+  renderConfigButton() {
+      if (this.config.cid==0) return nothing;
+      return html`<button id="showedit" @click="${this.toggleEditForm}"><iconify-icon icon="mdi:cog"></iconify-icon>Config</button>`;
+  }
+
   renderLoginButton() {
       if ( this.config.cid ) {
 
-          return html`<button id='logout' @click='${logout}'>Logout</button>`;  
+          return html`<button id="logout" @click="${this.confirmLogout}"><iconify-icon icon="mdi:logout"></iconify-icon>Logout</button>`;  
    }  else {
           return html`<button id="showlogin" @click="${this.toggleLoginForm}">Login</button>`;
    }
@@ -468,7 +483,6 @@ toggleLoginForm() {
             } else {
                 this.renderRoot.querySelector('#config_field').value="";
                 this.shadowRoot.getElementById("yaml_error").innerText="";
-                this.renderRoot.querySelector('#showedit').innerText="Config"; 
                 this.renderRoot.querySelector('#showedit').className="";
                 this.renderRoot.querySelector('#editform').className="hide";
 
@@ -491,7 +505,6 @@ toggleLoginForm() {
          if (this.config.cid==0) return;
         return html`
        <div>
-        <button class=""  @click='${this.toggleEditForm}' id="showedit" style="font-size: 0.6rem;">Config</button>
         <div class="hide" id="editform">
 <div >
                 <button style="font-size: 0.6rem;" @click="${this.toggleEditForm}">Exit</button>
@@ -527,16 +540,16 @@ toggleLoginForm() {
     }
 
 
-  renderCryptState() {
-    let icon="🔓";
-   if (this.config.crypt ) {
-    icon="🔐";
-   }
-   return html`
-   <div id="cryptstate" >${icon}${this.renderLoginButton()}  </div>
-
-`;
-
+  renderConnectionLost() {
+    if (this.connected) return nothing;
+    // The browser reconnects by itself, unless it has closed the event stream
+    const text = window.source.readyState === EventSource.CLOSED ? "Connection lost"
+      : this.ping ? "Connection lost, reconnecting..." : "Connecting...";
+    return html`
+      <div id="connection_lost" role="alert">
+        ${text}
+        <button @click="${() => location.reload()}">Reload</button>
+      </div>`;
   }
 
  renderLogin() {
@@ -636,10 +649,45 @@ toggleLoginForm() {
           border-radius: 8px;
           background-color: rgba(211, 47, 47, 0.15);
         }
+        .toolbar {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+        }
         #cryptstate {
-          float: left;
-          height: 1rem;
-        }        
+          margin-right: auto;
+          padding-left: 8px;
+        }
+        .toolbar button {
+          margin: 0;
+          padding: 10px 8px;
+        }
+        .toolbar button iconify-icon {
+          float: none;
+          margin-right: 4px;
+          font-size: 18px;
+          vertical-align: middle;
+          color: inherit;
+        }
+        /* At the bottom, over the page, so that the keypad buttons don't move */
+        #connection_lost {
+          position: fixed;
+          z-index: 10;
+          bottom: 16px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: max-content;
+          max-width: calc(100% - 32px);
+          padding: 8px 8px 8px 16px;
+          color: white;
+          background-color: #b71c1c;
+          border-radius: 8px;
+        }
+        #connection_lost button {
+          margin: 0 0 0 8px;
+          color: white;
+          text-decoration: underline;
+        }
 
         .right {
           float: right;
