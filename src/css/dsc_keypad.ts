@@ -4,7 +4,6 @@ export default css`
   /* The style names shared with the other keypad are tried first */
   .container[color-scheme="dark"] {
     --maingrpbgcolor: var(--maingrpbgcolordark, #111);
-    --btngrpbgcolor: var(--btngrpbgcolordark, #111);
     --buttonbgcolor: var(--buttonbgcolordark, #252525);
     --buttontextcolor: var(--buttontextcolordark, #03a9f4);
     --lcdbgcolor: var(--lcdbgcolordark, #859c99);
@@ -15,8 +14,7 @@ export default css`
     --focuscolor: var(--buttonfocuscolordark, var(--focuscolordark, #454545));
   }
   .container[color-scheme="light"] {
-    --maingrpbgcolor: var(--maingrpbgcolorlight, #ddd);
-    --btngrpbgcolor: var(--btngrpbgcolorlight, whitesmoke);
+    --maingrpbgcolor: var(--maingrpbgcolorlight, #fff);
     --buttonbgcolor: var(--buttonbgcolorlight, #d9dcdf);
     --buttontextcolor: var(--buttontextcolorlight, #222);
     --lcdbgcolor: var(--lcdbgcolorlight, #859c99);
@@ -29,7 +27,7 @@ export default css`
 
   .container {
     container-type: inline-size;
-    padding: 4px;
+    padding: 8px 12px 12px;
     background-color: var(--maingrpbgcolor);
   }
 
@@ -93,12 +91,8 @@ export default css`
 
   #lcd_container {
     display: flex;
-    gap: 6px;
-    margin-bottom: 4px;
-    padding: 8px;
-    border: 1px solid var(--bordercolor);
-    border-radius: 10px;
-    background-color: var(--btngrpbgcolor);
+    gap: 8px;
+    margin-bottom: 12px;
   }
   .lcd {
     flex: 1;
@@ -115,30 +109,25 @@ export default css`
   #buttons_area {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 3.2fr) minmax(0, 1fr);
-    gap: 4px;
+    gap: 10px;
   }
   .keys {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 4px;
-    border: 1px solid var(--bordercolor);
-    border-radius: 8px;
-    background-color: var(--btngrpbgcolor);
+    gap: 6px;
   }
   .keypad_button_row {
     flex: 1;
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-    gap: 4px;
+    gap: 6px;
   }
 
   button {
-    border-width: 2px;
-    border-radius: 1rem;
+    border-radius: 6px;
     font-size: 1rem;
-    font-weight: bold;
+    font-weight: 500;
   }
   .digits button {
     font-size: 1.25rem;
@@ -148,12 +137,12 @@ export default css`
   .fire,
   .panic {
     color: var(--sensorarmed);
-    border-color: var(--sensorarmed);
-    background-image: linear-gradient(rgba(229, 57, 53, 0.15), rgba(229, 57, 53, 0.15));
+    border-color: rgba(229, 57, 53, 0.4);
+    background-image: linear-gradient(rgba(229, 57, 53, 0.07), rgba(229, 57, 53, 0.07));
   }
   .alert {
     color: var(--sensortrouble);
-    border-color: var(--sensortrouble);
-    background-image: linear-gradient(rgba(255, 167, 38, 0.15), rgba(255, 167, 38, 0.15));
+    border-color: rgba(255, 152, 0, 0.45);
+    background-image: linear-gradient(rgba(255, 167, 38, 0.07), rgba(255, 167, 38, 0.07));
   }
 `;
