@@ -133,16 +133,15 @@ export default css`
     font-size: 1.25rem;
   }
 
-  /* the tint is a background image so that the hover and active colors still show */
-  .fire,
-  .panic {
+  /* only the icon has a color. The icon font has no bold, so an outline makes it thicker */
+  .fire .keypad-icon,
+  .panic .keypad-icon,
+  .alert .keypad-icon {
     color: var(--sensorarmed);
-    border-color: rgba(229, 57, 53, 0.4);
-    background-image: linear-gradient(rgba(229, 57, 53, 0.07), rgba(229, 57, 53, 0.07));
+    font-size: 1.2rem;
+    -webkit-text-stroke: 0.8px currentColor;
   }
-  .alert {
+  .alert .keypad-icon {
     color: var(--sensortrouble);
-    border-color: rgba(255, 152, 0, 0.45);
-    background-image: linear-gradient(rgba(255, 167, 38, 0.07), rgba(255, 167, 38, 0.07));
   }
 `;
