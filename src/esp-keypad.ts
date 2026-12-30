@@ -7,6 +7,9 @@ import cssKeypad from "./css/esp_keypad";
 // Shades of the usual status colors that are easy to see in both light and dark mode
 const STATUS_COLORS = { green: "var(--sensorok)", red: "var(--sensorarmed)", orange: "var(--sensortrouble)" };
 
+// The function buttons that must be held unless the layout says otherwise
+const HOLD_KEYS = ["A", "B", "C", "D"];
+
 @customElement("esp-keypad")
 export class keyPad extends AlarmKeypad {
   protected defaultVibration = 50;
@@ -84,10 +87,11 @@ export class keyPad extends AlarmKeypad {
       if (!c["confirm_" + name] || this.confirmed(label)) this.send(command);
     };
     // Holding a button takes the place of the confirmation
-    if (c["hold_" + name] && command != null && command !== "" && !disabled) {
-      const hold = this.holdHandler(label || name, () => this.send(command));
+    const hold = c["hold_" + name] ?? (HOLD_KEYS.includes(name) && !c["confirm_" + name]);
+    if (hold && command != null && command !== "" && !disabled) {
+      const press = this.holdHandler(label || name, () => this.send(command));
       return html`<button type="button" class="hold" title="${label}: hold for 2 seconds"
-        @pointerdown="${hold}" @keydown="${hold}" @contextmenu="${this.noMenu}">${label}</button>`;
+        @pointerdown="${press}" @keydown="${press}" @contextmenu="${this.noMenu}">${label}</button>`;
     }
     return html`<button type="button" class="${disabled ? "disabled" : ""}" ?disabled="${disabled}" title="${label}"
       @click="${press}">${label}</button>`;
