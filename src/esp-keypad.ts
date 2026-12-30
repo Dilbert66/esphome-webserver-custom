@@ -83,6 +83,12 @@ export class keyPad extends AlarmKeypad {
       if (command == null || command === "") return;
       if (!c["confirm_" + name] || this.confirmed(label)) this.send(command);
     };
+    // Holding a button takes the place of the confirmation
+    if (c["hold_" + name] && command != null && command !== "" && !disabled) {
+      const hold = this.holdHandler(label || name, () => this.send(command));
+      return html`<button type="button" class="hold" title="${label}: hold for 2 seconds"
+        @pointerdown="${hold}" @keydown="${hold}" @contextmenu="${this.noMenu}">${label}</button>`;
+    }
     return html`<button type="button" class="${disabled ? "disabled" : ""}" ?disabled="${disabled}" title="${label}"
       @click="${press}">${label}</button>`;
   }

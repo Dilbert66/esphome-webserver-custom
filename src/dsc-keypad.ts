@@ -37,9 +37,9 @@ export class keyPad extends AlarmKeypad {
         <div id="buttons_area">
           <div class="keys">
             <div class="keypad_button_row">${this.key("<")}${this.key(">")}</div>
-            ${this.commandKey("fire", "icon-flame", true)}
-            ${this.commandKey("alert", "icon-alert", true)}
-            ${this.commandKey("panic", "icon-thief", true)}
+            ${this.emergencyKey("fire", "icon-flame")}
+            ${this.emergencyKey("alert", "icon-alert")}
+            ${this.emergencyKey("panic", "icon-thief")}
           </div>
 
           <div class="keys digits">
@@ -74,16 +74,28 @@ export class keyPad extends AlarmKeypad {
     return html`<button type="button" title="${key}" @click="${() => this.send(key)}">${label}${this.keyText(name, KEY_TEXTS[name])}</button>`;
   }
 
-  private commandKey(name: string, icon: string, confirm = false) {
-    const press = () => {
-      if (!confirm || this.confirmed(name[0].toUpperCase() + name.slice(1)))
-        this.send(this.config["cmd_" + name] ?? COMMANDS[name]);
-    };
+  private commandKey(name: string, icon: string) {
     return html`
       <div class="keypad_button_row">
-        <button type="button" class="${name}" title="${name}" @click="${press}"
+        <button type="button" class="${name}" title="${name}" @click="${() => this.send(this.command(name))}"
           ><i class="keypad-icon ${icon}"></i>${this.keyText(name, KEY_TEXTS[name])}</button>
       </div>`;
+  }
+
+  // The emergency keys must be held, so that a stray tap does nothing
+  private emergencyKey(name: string, icon: string) {
+    const label = name[0].toUpperCase() + name.slice(1);
+    const hold = this.holdHandler(label, () => this.send(this.command(name)));
+    return html`
+      <div class="keypad_button_row">
+        <button type="button" class="hold ${name}" title="${label}: hold for 2 seconds"
+          @pointerdown="${hold}" @keydown="${hold}" @contextmenu="${this.noMenu}"
+          ><i class="keypad-icon ${icon}"></i>${this.keyText(name)}</button>
+      </div>`;
+  }
+
+  private command(name: string) {
+    return this.config["cmd_" + name] ?? COMMANDS[name];
   }
 
   // A font only works when it is defined outside of the element

@@ -144,4 +144,8 @@ export default css`
   .alert .keypad-icon {
     color: var(--sensortrouble);
   }
+
+  .hold.alert::before {
+    background-color: var(--sensortrouble);
+  }
 `;

@@ -103,6 +103,48 @@ export default css`
     background-color: var(--activecolor);
   }
 
+  /* fills up while the key is held */
+  .hold {
+    position: relative;
+    isolation: isolate;
+    touch-action: none;
+    -webkit-touch-callout: none;
+  }
+  .hold::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background-color: var(--sensorarmed);
+    opacity: 0.3;
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  /* the pressed color would hide the text */
+  button.hold.holding {
+    background-color: var(--buttonbgcolor);
+  }
+  .hold.holding::before {
+    transform: none;
+    transition: transform 2s linear;
+  }
+  #hint {
+    position: absolute;
+    left: 8px;
+    bottom: -9px;
+    padding: 0 8px;
+    border-radius: 9px;
+    font-size: 0.75rem;
+    font-weight: bold;
+    line-height: 18px;
+    white-space: nowrap;
+    background-color: #b71c1c;
+    color: #fff;
+  }
+  #hint:empty {
+    display: none;
+  }
+
   .keypad_cmd_text {
     margin-top: 2px;
     font-size: clamp(7px, 3.4cqi, 11px); /* smaller on narrow keypads */

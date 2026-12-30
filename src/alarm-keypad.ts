@@ -4,6 +4,7 @@ import { isJson, decrypt } from "./esp-crypt";
 import { currentConfig, receiveConfig } from "./keypad-config";
 import { sendKeys } from "./panel-keys";
 import { setBeeps } from "./beeper";
+import { holdKey } from "./hold";
 
 /// The parts that the keypads have in common: the layout, the values from the device, and sending keys.
 export abstract class AlarmKeypad extends LitElement {
@@ -13,7 +14,10 @@ export abstract class AlarmKeypad extends LitElement {
 
   @state() protected config: any = currentConfig() ?? {};
 
+  @state() private hint = "";
+
   protected defaultVibration = 5;
+  private hintTimer = 0;
   private values: { [id: string]: any } = {};
   private styleNames: string[] = [];
 
@@ -96,6 +100,7 @@ export abstract class AlarmKeypad extends LitElement {
         ${beeps > 0
           ? html`<div id="beeps" title="${beeps} beep(s)"><iconify-icon icon="mdi:bell-ring"></iconify-icon>${beeps}</div>`
           : nothing}
+        <div id="hint" role="status">${this.hint}</div>
       </div>`;
   }
 
@@ -103,6 +108,23 @@ export abstract class AlarmKeypad extends LitElement {
     if (keys == null || keys === "") return;
     if ("vibrate" in navigator) navigator.vibrate(this.config.vibration_duration ?? this.defaultVibration);
     sendKeys(String(keys), this.current_partition);
+  }
+
+  /// For the pointerdown and keydown events of a key that must be held for 2 seconds
+  protected holdHandler(label: string, action: () => void) {
+    return (e: any) => holdKey(e, label, (text) => this.showHint(text), action);
+  }
+
+  // A long press must not open the menu of the browser
+  protected noMenu(e: Event) {
+    e.preventDefault();
+  }
+
+  /// Shows a text over the edge of the display for a few seconds
+  private showHint(text: string) {
+    this.hint = text;
+    clearTimeout(this.hintTimer);
+    this.hintTimer = window.setTimeout(() => (this.hint = ""), 4000);
   }
 
   protected confirmed(name: string) {
